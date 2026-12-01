@@ -9,6 +9,8 @@ const errorUnknown = 'An unknown error occurred.';
 const errorAlreadyConnecting = 'Please wait while the connection is being established.';
 const errorAlreadyAuthenticating = 'Please wait while the authentication is in progress.';
 const errorIncorrectCredentials = 'Incorrect username or password.';
+const errorSSOFailed = 'Single sign-on could not be completed';
+String errorSSOFailedBecause(String? reason) => reason == null ? '$errorSSOFailed.' : '$errorSSOFailed: $reason.';
 const retryButtonLabel = 'RETRY';
 
 // Startup
@@ -20,7 +22,14 @@ const disconnectButtonLabel = 'DISCONNECT';
 const loginButtonLabel = 'LOGIN';
 const insecureConnectionWarning =
     'This server is not using HTTPS. Your password and session can be read by anyone on the same network.';
+String ssoButtonLabel(String providerName) => 'SIGN IN WITH ${providerName.toUpperCase()}';
 const offlineModeButtonLabel = 'BROWSE OFFLINE';
+
+// Media browser (eg. Android Auto)
+const mediaBrowserRecentAlbums = 'Recently Added';
+const mediaBrowserRandomAlbums = 'Random Albums';
+const mediaBrowserPlaylists = 'Playlists';
+const mediaBrowserFiles = 'Files';
 
 // Collection tabs
 const tabFiles = 'FILES';

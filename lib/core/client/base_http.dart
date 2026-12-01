@@ -54,7 +54,7 @@ abstract class BaseHttpClient {
 
     Future<http.StreamedResponse> response;
     try {
-      developer.log('Making API Request: ${request.url}');
+      developer.log('Making API Request: ${request.method} ${request.url.replace(query: '')}');
       response = httpClient.send(request);
     } catch (e) {
       return Future.error(APIError.networkError);

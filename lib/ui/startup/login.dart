@@ -24,6 +24,22 @@ class _LoginFormState extends State<LoginForm> {
     return Form(
       child: Column(
         children: [
+          if (getIt<connection.Manager>().isInsecure())
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber, color: Theme.of(context).colorScheme.error),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      insecureConnectionWarning,
+                      style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           TextFormField(
             controller: _usernameEditingController,
             decoration: const InputDecoration(

@@ -12,7 +12,9 @@
         android:name="${applicationName}"
         android:label="Polaris"
         android:icon="@mipmap/launcher_icon"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules">
 
         <service
           android:name="com.ryanheise.audioservice.AudioService"

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:polaris/core/client/api/api_client.dart';
 import 'package:polaris/core/client/api/v8_dto.dart';
@@ -11,6 +12,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String authHostPreferenceKey = "polaris_auth_host";
 const String tokenPreferenceKey = "polaris_auth_token";
 const String usernamePreferenceKey = "polaris_auth_username";
+
+// The auth token is kept in the platform keystore-backed secure storage, not in SharedPreferences.
+// tokenPreferenceKey is only read to migrate tokens stored by older versions of the app.
+const _secureStorage = FlutterSecureStorage(
+  aOptions: AndroidOptions(encryptedSharedPreferences: true, resetOnError: true),
+);
 
 enum Error {
   authenticationAlreadyInProgress,
@@ -79,7 +86,7 @@ class Manager extends ChangeNotifier {
     assert(_state == State.unauthenticated);
     SharedPreferences preferences = await SharedPreferences.getInstance();
     final url = preferences.getString(authHostPreferenceKey);
-    _token = preferences.getString(tokenPreferenceKey);
+    _token = await _readToken(preferences);
     _username = preferences.getString(usernamePreferenceKey);
     final isSameHost = url == connectionManager.url;
     final hasToken = _token?.isNotEmpty ?? false;
@@ -129,6 +136,12 @@ class Manager extends ChangeNotifier {
     _setState(State.authenticated);
   }
 
+  /// Forgets the stored session so that it cannot be resumed without entering the password again.
+  Future logout() async {
+    await _clear();
+    _setState(State.unauthenticated);
+  }
+
   bool isAuthenticated() {
     return state == State.authenticated;
   }
@@ -156,13 +169,22 @@ class Manager extends ChangeNotifier {
     }
   }
 
+  Future<String?> _readToken(SharedPreferences preferences) async {
+    final legacyToken = preferences.getString(tokenPreferenceKey);
+    if (legacyToken != null) {
+      await _secureStorage.write(key: tokenPreferenceKey, value: legacyToken);
+      await preferences.remove(tokenPreferenceKey);
+      return legacyToken;
+    }
+    return _secureStorage.read(key: tokenPreferenceKey);
+  }
+
   Future _setToken(String? newToken) async {
     _token = newToken;
-    SharedPreferences preferences = await SharedPreferences.getInstance();
     if (_token != null) {
-      preferences.setString(tokenPreferenceKey, _token!);
+      await _secureStorage.write(key: tokenPreferenceKey, value: _token!);
     } else {
-      preferences.remove(tokenPreferenceKey);
+      await _secureStorage.delete(key: tokenPreferenceKey);
     }
   }
 

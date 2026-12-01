@@ -20,6 +20,7 @@ import 'package:polaris/core/settings.dart' as settings;
 import 'package:polaris/core/songs.dart' as songs;
 import 'package:polaris/ui/collection/browser_model.dart';
 import 'package:polaris/ui/pages_model.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -44,6 +45,7 @@ class Harness {
 
   static Future<Harness> create({Map<String, Object>? preferences}) async {
     SharedPreferences.setMockInitialValues(preferences ?? {});
+    FlutterSecureStorage.setMockInitialValues({});
     await Settings.init();
 
     getIt.allowReassignment = true;

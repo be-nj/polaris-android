@@ -92,9 +92,31 @@ class Manager extends ChangeNotifier implements ManagerInterface {
       throw Error.connectionAlreadyInProgress;
     }
 
-    _setURL(newURL);
+    final cleanURL = _cleanURL(newURL);
+    if (_hasScheme(cleanURL)) {
+      _setURL(cleanURL);
+      _setState(State.connecting);
+      return await _tryConnect();
+    }
+
+    // No scheme given: prefer HTTPS and only fall back to plain HTTP if the server cannot be reached over HTTPS.
+    _setURL('https://$cleanURL');
+    _setState(State.connecting);
+    try {
+      return await _tryConnect();
+    } on Error catch (e) {
+      if (e != Error.networkError && e != Error.requestTimeout && e != Error.unknownError) {
+        rethrow;
+      }
+    }
+    _setURL('http://$cleanURL');
     _setState(State.connecting);
     return await _tryConnect();
+  }
+
+  /// Whether the current server is reached over unencrypted HTTP.
+  bool isInsecure() {
+    return _url?.toLowerCase().startsWith('http://') ?? false;
   }
 
   void disconnect() {
@@ -172,11 +194,13 @@ class Manager extends ChangeNotifier implements ManagerInterface {
     _url = newURL;
   }
 
+  bool _hasScheme(String url) {
+    final lower = url.toLowerCase();
+    return lower.startsWith('http://') || lower.startsWith('https://');
+  }
+
   String _cleanURL(String url) {
     url = url.trim();
-    if (!url.startsWith('http')) {
-      url = 'http://$url';
-    }
     while (url.endsWith('/')) {
       url = url.substring(0, url.length - 1);
     }

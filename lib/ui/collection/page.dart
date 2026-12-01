@@ -150,6 +150,8 @@ class _CollectionPageState extends State<CollectionPage> with TickerProviderStat
             title: const Text(drawerLogOut),
             onTap: () async {
               final connectionManager = getIt<connection.Manager>();
+              final authenticationManager = getIt<authentication.Manager>();
+              await authenticationManager.logout();
               connectionManager.disconnect();
             },
           ),

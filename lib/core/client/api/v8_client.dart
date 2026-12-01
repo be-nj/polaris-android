@@ -261,7 +261,7 @@ class V8Client extends BaseHttpClient implements APIClientInterface {
 
   Future<http.StreamedResponse> getImage(String path, ArtworkSize size) {
     final uri = getImageURI(path, size);
-    return makeRequest(Method.get, uri.toString());
+    return makeRequest(Method.get, uri.toString(), authenticationToken: authenticationManager.token);
   }
 
   Uri getImageURI(String path, ArtworkSize size) {
@@ -269,21 +269,14 @@ class V8Client extends BaseHttpClient implements APIClientInterface {
       ArtworkSize.tiny => dto.ThumbnailSize.tiny,
       ArtworkSize.small => dto.ThumbnailSize.small,
     };
-    String url = makeURL(thumbnailEndpoint(path, dtoSize));
-    String? token = authenticationManager.token;
-    if (token != null && token.isNotEmpty) {
-      url += '&auth_token=$token';
-    }
-    return Uri.parse(url);
+    // The auth token is sent in the Authorization header (see getImage), never in the URL,
+    // so that it does not leak into logs or into media session metadata.
+    return Uri.parse(makeURL(thumbnailEndpoint(path, dtoSize)));
   }
 
   Uri getAudioURI(String path) {
-    String url = makeURL(audioEndpoint + Uri.encodeComponent(path));
-    String? token = authenticationManager.token;
-    if (token != null && token.isNotEmpty) {
-      url += '?auth_token=$token';
-    }
-    return Uri.parse(url);
+    // The auth token is sent in the Authorization header (see getAuthHeaders), never in the URL.
+    return Uri.parse(makeURL(audioEndpoint + Uri.encodeComponent(path)));
   }
 
   String _getHost() {

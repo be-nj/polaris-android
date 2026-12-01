@@ -45,8 +45,8 @@ class Manager {
     }
 
     developer.log('Downloading ${size.name} image: $path');
-    final imageData = apiClient.getImage(path, size).then((r) => http.Response.fromStream(r)).then((r) {
-      mediaCache.putImage(host, path, size, r.bodyBytes);
+    final imageData = apiClient.getImage(path, size).then((r) => http.Response.fromStream(r)).then((r) async {
+      await mediaCache.putImage(host, path, size, r.bodyBytes);
       return r.bodyBytes;
     });
 
@@ -80,7 +80,12 @@ class Manager {
 
     final uri = apiClient.getAudioURI(path);
     final cacheFile = mediaCache.getAudioLocation(host, path);
-    final audioSource = LockCachingAudioSource(uri, cacheFile: cacheFile, tag: mediaItem);
+    final audioSource = LockCachingAudioSource(
+      uri,
+      headers: apiClient.getAuthHeaders(),
+      cacheFile: cacheFile,
+      tag: mediaItem,
+    );
     final progressStream = audioSource.downloadProgressStream.asBroadcastStream();
     final job = _AudioJob(path, audioSource, progressStream);
 

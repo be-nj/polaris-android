@@ -18,6 +18,8 @@ const passwordFieldLabel = 'Password';
 const connectButtonLabel = 'CONNECT';
 const disconnectButtonLabel = 'DISCONNECT';
 const loginButtonLabel = 'LOGIN';
+const insecureConnectionWarning =
+    'This server is not using HTTPS. Your password and session can be read by anyone on the same network.';
 const offlineModeButtonLabel = 'BROWSE OFFLINE';
 
 // Collection tabs

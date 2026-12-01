@@ -1,13 +1,15 @@
 import 'harness.dart';
 import 'mock/http_client.dart' as client;
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:polaris/core/connection.dart' as connection;
 import 'package:polaris/core/authentication.dart' as authentication;
 import 'package:polaris/core/client/api/v8_dto.dart' as dto;
-import 'package:polaris/main.dart';
+import 'package:polaris/main.dart' hide getIt;
 import 'package:polaris/ui/startup/page.dart';
 import 'package:polaris/ui/strings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final startupPage = find.byType(StartupPage);
 
@@ -226,5 +228,59 @@ void main() {
     await tester.tap(offlineModeButton);
     await tester.pumpAndSettle();
     expect(startupPage, findsNothing);
+  });
+
+  testWidgets('Host URL without scheme prefers HTTPS', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.goodHost);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(getIt<connection.Manager>().url, equals('https://${client.goodHost}'));
+    expect(find.text(insecureConnectionWarning), findsNothing);
+  });
+
+  testWidgets('Login screen warns about plain HTTP servers', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.goodHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(find.text(insecureConnectionWarning), findsOneWidget);
+  });
+
+  testWidgets('Legacy auth token is moved out of shared preferences', (WidgetTester tester) async {
+    await Harness.reconnect();
+
+    await tester.pumpWidget(const PolarisApp());
+    await tester.pumpAndSettle();
+    expect(startupPage, findsNothing);
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString(authentication.tokenPreferenceKey), isNull);
+    expect(await const FlutterSecureStorage().read(key: authentication.tokenPreferenceKey), equals('auth-token'));
+  });
+
+  testWidgets('Logout forgets the auth token', (WidgetTester tester) async {
+    await Harness.reconnect();
+
+    await tester.pumpWidget(const PolarisApp());
+    await tester.pumpAndSettle();
+    expect(startupPage, findsNothing);
+
+    await getIt<authentication.Manager>().logout();
+    getIt<connection.Manager>().disconnect();
+    await tester.pumpAndSettle();
+    expect(getIt<authentication.Manager>().token, isNull);
+    expect(await const FlutterSecureStorage().read(key: authentication.tokenPreferenceKey), isNull);
+
+    await tester.enterText(urlInputField, client.goodHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(loginButton, findsOneWidget);
   });
 }

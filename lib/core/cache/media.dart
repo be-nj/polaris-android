@@ -191,11 +191,13 @@ class MediaCache implements MediaCacheInterface {
   putImage(String host, String path, ArtworkSize size, Uint8List bytes) async {
     developer.log('Adding ${size.name} image to disk cache: $path');
     final fullPath = _buildImagePath(host, path, size);
-    final file = io.File(fullPath);
     try {
       _lru.upsert(fullPath);
       _lruWriteTimer.reset();
-      await file.writeAsBytes(bytes, mode: io.FileMode.writeOnly, flush: true);
+      // Written next to its final location then moved, so that readers (eg. Android Auto) never see half a file
+      final partFile = io.File('$fullPath.part');
+      await partFile.writeAsBytes(bytes, mode: io.FileMode.writeOnly, flush: true);
+      await partFile.rename(fullPath);
     } catch (e) {
       developer.log('Error while adding ${size.name} image to disk cache: $path', error: e);
     }

@@ -25,6 +25,7 @@ Future<PolarisAudioHandler> initAudioService({
       androidNotificationIcon: "drawable/notification_icon",
       androidNotificationChannelName: 'Polaris Audio Playback',
       androidNotificationOngoing: true,
+      androidBrowsableRootExtras: mediaBrowserRootExtras,
     ),
   );
 }
@@ -39,6 +40,7 @@ class PolarisAudioHandler extends BaseAudioHandler with SeekHandler {
     connectionManager: connectionManager,
     collectionCache: collectionCache,
     appClient: appClient,
+    resolveArtwork: ArtworkURIs(connectionManager: connectionManager, appClient: appClient).resolve,
   );
   Playlist? _playlist;
   final BehaviorSubject<Map<String, dynamic>> _rootChildrenChanges = BehaviorSubject.seeded(<String, dynamic>{});
@@ -192,3 +194,61 @@ class PolarisAudioHandler extends BaseAudioHandler with SeekHandler {
   @override
   Future<void> skipToPrevious() => audioPlayer.seekToPrevious();
 }
+
+/// Content provider authority of ArtworkProvider.kt, which serves cached artwork to media browsing clients.
+const artworkProviderAuthority = 'agersant.polaris.artwork';
+
+/// Hands out content:// URIs for artwork, and downloads the artwork into the media cache so that
+/// ArtworkProvider can serve it. Artwork is never handed out as a server URL: these require a session.
+class ArtworkURIs {
+  static const int maxConcurrentDownloads = 4;
+
+  final connection.Manager connectionManager;
+  final AppClient appClient;
+
+  final List<String> _queue = [];
+  final Set<String> _queued = {};
+  int _downloading = 0;
+
+  ArtworkURIs({required this.connectionManager, required this.appClient});
+
+  Uri? resolve(String artwork) {
+    final host = connectionManager.url;
+    if (host == null) {
+      return null;
+    }
+    final file = appClient.mediaCache.getImageLocation(host, artwork, ArtworkSize.small);
+    if (!file.existsSync()) {
+      if (!connectionManager.isConnected()) {
+        return null;
+      }
+      _enqueue(artwork);
+    }
+    final segments = file.uri.pathSegments;
+    return Uri(
+      scheme: 'content',
+      host: artworkProviderAuthority,
+      pathSegments: segments.sublist(segments.length - 2),
+    );
+  }
+
+  void _enqueue(String artwork) {
+    if (_queued.add(artwork)) {
+      _queue.add(artwork);
+      _pump();
+    }
+  }
+
+  void _pump() {
+    while (_downloading < maxConcurrentDownloads && _queue.isNotEmpty) {
+      final artwork = _queue.removeAt(0);
+      _downloading++;
+      appClient.getImage(artwork, ArtworkSize.small).whenComplete(() {
+        _downloading--;
+        _queued.remove(artwork);
+        _pump();
+      });
+    }
+  }
+}
+

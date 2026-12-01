@@ -18,6 +18,7 @@ const searchResults = [fallingInwards, maze, labyrinth];
 
 class APIClient extends mock.APIClient {
   final aegeus = dto.Album(name: 'Aegeus', mainArtists: ['Heron', 'Friends'])
+    ..artwork = 'aegeus.jpg'
     ..songs = aegeusSongs.map((path) => dto.Song(path: path)).toList();
 
   @override
@@ -47,6 +48,55 @@ class APIClient extends mock.APIClient {
       numSongsByGenre: <String, int>{},
       songs: dto.SongList(paths: [maze, labyrinth], firstSongs: []),
     );
+  }
+
+  static dto.ArtistHeader artist(String name, {int albums = 1, String? artwork}) => dto.ArtistHeader(
+        name: name,
+        artwork: artwork,
+        numAlbumsAsPerformer: albums,
+        numAlbumsAsAdditionalPerformer: 0,
+        numAlbumsAsComposer: albums == 0 ? 1 : 0,
+        numAlbumsAsLyricist: 0,
+        numSongsByGenre: {},
+        numSongs: 10,
+      );
+
+  @override
+  Future<List<dto.ArtistHeader>> getArtists() async => [
+        artist('heron', artwork: 'heron.jpg'),
+        artist('Bach', albums: 0),
+        artist('Aurora'),
+        artist('42 Bands'),
+      ];
+
+  @override
+  Future<dto.Artist> getArtist(String name) async {
+    expect(name, equals('Heron'));
+    dto.ArtistAlbum album(String name, List<String> mainArtists, int year) =>
+        dto.ArtistAlbum(name: name, mainArtists: mainArtists, contributions: <dto.Contribution>[])..year = year;
+    return dto.Artist(
+      name: name,
+      numAlbumsAsPerformer: 2,
+      numAlbumsAsAdditionalPerformer: 1,
+      numAlbumsAsComposer: 0,
+      numAlbumsAsLyricist: 0,
+      numSongsByGenre: <String, int>{},
+      numSongs: 20,
+      albums: [
+        album('Debut', ['Heron'], 2010),
+        album('Guest Spot', ['Someone Else'], 2020),
+        album('Aegeus', ['Heron', 'Friends'], 2015),
+      ],
+    );
+  }
+
+  @override
+  Future<List<dto.GenreHeader>> getGenres() async => [dto.GenreHeader(name: 'rock'), dto.GenreHeader(name: 'Ambient')];
+
+  @override
+  Future<List<dto.AlbumHeader>> getGenreAlbums(String name) async {
+    expect(name, equals('Ambient'));
+    return [aegeus];
   }
 
   @override
@@ -82,12 +132,19 @@ class AppClient extends mock.AppClient {
   }
 }
 
-MediaBrowser makeMediaBrowser({bool connected = true, String? host = host, CollectionCache? collectionCache}) {
+MediaBrowser makeMediaBrowser(
+    {bool connected = true, String? host = host, CollectionCache? collectionCache, ArtworkResolver? resolveArtwork}) {
   return MediaBrowser(
     connectionManager: mock.ConnectionManager(host, connected: connected),
     collectionCache: collectionCache ?? CollectionCache(Collection()),
     appClient: AppClient(connected ? APIClient() : null),
+    resolveArtwork: resolveArtwork,
   );
+}
+
+Future<MediaItem> findLibraryCategory(MediaBrowser mediaBrowser, String title) async {
+  final library = await findCategory(mediaBrowser, mediaBrowserLibrary);
+  return findChild(mediaBrowser, library.id, title);
 }
 
 Future<MediaItem> findChild(MediaBrowser mediaBrowser, String parentMediaID, String title) async {
@@ -105,10 +162,63 @@ void main() {
   test('Lists categories', () async {
     final mediaBrowser = makeMediaBrowser();
     final root = await mediaBrowser.getChildren(AudioService.browsableRootId);
+    // Android Auto shows these as tabs, at most four of them
     expect(titles(root),
-        equals([mediaBrowserRecentAlbums, mediaBrowserRandomAlbums, mediaBrowserPlaylists, mediaBrowserFiles]));
+        equals([mediaBrowserRecentAlbums, mediaBrowserArtists, mediaBrowserPlaylists, mediaBrowserLibrary]));
     expect(root.every((item) => item.playable == false), isTrue);
     expect(root.map((item) => item.id).toSet().length, equals(root.length));
+
+    final library = await findCategory(mediaBrowser, mediaBrowserLibrary);
+    final libraryCategories = await mediaBrowser.getChildren(library.id);
+    expect(titles(libraryCategories), equals([mediaBrowserRandomAlbums, mediaBrowserGenres, mediaBrowserFiles]));
+    expect(libraryCategories.every((item) => item.playable == false), isTrue);
+  });
+
+  test('Albums are shown as a grid, songs as a list', () async {
+    final mediaBrowser = makeMediaBrowser();
+    final recent = await findCategory(mediaBrowser, mediaBrowserRecentAlbums);
+    expect(recent.extras?[contentStyleBrowsableHint], equals(contentStyleGrid));
+    final album = await findChild(mediaBrowser, recent.id, 'Aegeus');
+    expect(album.extras?[contentStylePlayableHint], equals(contentStyleList));
+    expect(mediaBrowserRootExtras['android.media.browse.SEARCH_SUPPORTED'], isTrue);
+  });
+
+  test('Lists artists alphabetically, grouped by initial', () async {
+    final mediaBrowser = makeMediaBrowser();
+    final artists = await findCategory(mediaBrowser, mediaBrowserArtists);
+    final children = await mediaBrowser.getChildren(artists.id);
+    // Artists who only composed are left out
+    expect(titles(children), equals(['42 Bands', 'Aurora', 'heron']));
+    expect(children.map((c) => c.extras?[contentStyleGroupTitleHint]), equals(['#', 'A', 'H']));
+    expect(children.every((c) => c.playable == false), isTrue);
+  });
+
+  test('Lists albums of an artist, own albums first', () async {
+    final mediaBrowser = makeMediaBrowser();
+    final albums = await mediaBrowser.getChildren('["artist","Heron"]');
+    expect(titles(albums), equals(['Aegeus', 'Debut', 'Guest Spot']));
+  });
+
+  test('Lists genres and their albums', () async {
+    final mediaBrowser = makeMediaBrowser();
+    final genres = await findLibraryCategory(mediaBrowser, mediaBrowserGenres);
+    final children = await mediaBrowser.getChildren(genres.id);
+    expect(titles(children), equals(['Ambient', 'rock']));
+    final albums = await mediaBrowser.getChildren(children.first.id);
+    expect(titles(albums), equals(['Aegeus']));
+  });
+
+  test('Shows artwork of albums and artists', () async {
+    final mediaBrowser = makeMediaBrowser(resolveArtwork: (artwork) => Uri.parse('content://test/$artwork'));
+    final recent = await findCategory(mediaBrowser, mediaBrowserRecentAlbums);
+    final album = await findChild(mediaBrowser, recent.id, 'Aegeus');
+    expect(album.artUri, equals(Uri.parse('content://test/aegeus.jpg')));
+
+    final artists = await findCategory(mediaBrowser, mediaBrowserArtists);
+    final heron = await findChild(mediaBrowser, artists.id, 'heron');
+    expect(heron.artUri, equals(Uri.parse('content://test/heron.jpg')));
+    final aurora = await findChild(mediaBrowser, artists.id, 'Aurora');
+    expect(aurora.artUri, isNull);
   });
 
   test('Only lists files while offline', () async {
@@ -131,7 +241,7 @@ void main() {
     expect(recentAlbums.first.artist, equals('Heron, Friends'));
     expect(recentAlbums.first.playable, isFalse);
 
-    final random = await findCategory(mediaBrowser, mediaBrowserRandomAlbums);
+    final random = await findLibraryCategory(mediaBrowser, mediaBrowserRandomAlbums);
     expect(titles(await mediaBrowser.getChildren(random.id)), equals(['Aegeus', 'Aegeus']));
   });
 
@@ -195,7 +305,7 @@ void main() {
 
   test('Lists files and directories', () async {
     final mediaBrowser = makeMediaBrowser();
-    final files = await findCategory(mediaBrowser, mediaBrowserFiles);
+    final files = await findLibraryCategory(mediaBrowser, mediaBrowserFiles);
     final topLevel = await mediaBrowser.getChildren(files.id);
     expect(titles(topLevel), equals(['root']));
     expect(topLevel.first.playable, isFalse);

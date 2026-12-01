@@ -30,6 +30,9 @@ const mediaBrowserRecentAlbums = 'Recently Added';
 const mediaBrowserRandomAlbums = 'Random Albums';
 const mediaBrowserPlaylists = 'Playlists';
 const mediaBrowserFiles = 'Files';
+const mediaBrowserArtists = 'Artists';
+const mediaBrowserGenres = 'Genres';
+const mediaBrowserLibrary = 'Library';
 
 // Collection tabs
 const tabFiles = 'FILES';

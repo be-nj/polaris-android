@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'dart:math';
 
 import 'package:audio_service/audio_service.dart';
+import 'package:characters/characters.dart';
 import 'package:polaris/core/cache/collection.dart';
 import 'package:polaris/core/client/api/api_client.dart';
 import 'package:polaris/core/client/api/v8_dto.dart' as dto;
@@ -17,6 +18,11 @@ enum _Kind {
   recentAlbums,
   randomAlbums,
   playlists,
+  artists,
+  artist,
+  genres,
+  genre,
+  library,
   album,
   playlist,
   directory,
@@ -53,11 +59,32 @@ class _MediaID {
 
 /// Content of an entry of the media tree
 class _Listing {
+  List<MediaItem> categories = [];
+  List<dto.ArtistHeader> artists = [];
+  List<String> genres = [];
   List<dto.AlbumHeader> albums = [];
   List<String> playlists = [];
   List<String> directories = [];
   List<String> songs = [];
 }
+
+/// Hints telling media browsing clients (eg. Android Auto) how to present the children of an item.
+/// See androidx.media.utils.MediaConstants.
+const contentStyleBrowsableHint = 'android.media.browse.CONTENT_STYLE_BROWSABLE_HINT';
+const contentStylePlayableHint = 'android.media.browse.CONTENT_STYLE_PLAYABLE_HINT';
+const contentStyleGroupTitleHint = 'android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT';
+const contentStyleList = 1;
+const contentStyleGrid = 2;
+
+/// Extras of the root of the media tree.
+const mediaBrowserRootExtras = <String, dynamic>{
+  'android.media.browse.SEARCH_SUPPORTED': true,
+  contentStyleBrowsableHint: contentStyleList,
+  contentStylePlayableHint: contentStyleList,
+};
+
+/// Turns the artwork of a song, album or artist into an image URI media browsing clients can read.
+typedef ArtworkResolver = Uri? Function(String artwork);
 
 /// Songs to play in response to a playback request, and which one to begin with.
 class MediaBrowserPlayback {
@@ -74,6 +101,7 @@ class MediaBrowser {
   final connection.ManagerInterface connectionManager;
   final CollectionCache collectionCache;
   final AppClientInterface appClient;
+  final ArtworkResolver? resolveArtwork;
 
   // Keeps the list of random albums stable while it is being browsed
   final int _randomSeed = Random().nextInt(1 << 31);
@@ -82,6 +110,7 @@ class MediaBrowser {
     required this.connectionManager,
     required this.collectionCache,
     required this.appClient,
+    this.resolveArtwork,
   });
 
   /// Lists the content of an entry of the media tree.
@@ -95,6 +124,9 @@ class MediaBrowser {
     }
     final listing = await _list(parent);
     return [
+      ...listing.categories,
+      ..._makeArtistItems(listing.artists),
+      ...listing.genres.map((name) => _makeBrowsableItem(_MediaID(_Kind.genre, [name]), name, style: contentStyleGrid)),
       ...listing.albums.map(_makeAlbumItem),
       ...listing.playlists.map((name) => _makeBrowsableItem(_MediaID(_Kind.playlist, [name]), name)),
       ...listing.directories.map((path) => _makeBrowsableItem(_MediaID(_Kind.directory, [path]), basename(path))),
@@ -135,6 +167,7 @@ class MediaBrowser {
     return getPlayback(_MediaID(_Kind.search, [query]).encode());
   }
 
+  /// The children of the root are shown as tabs by Android Auto, which displays at most four of them.
   List<MediaItem> _listRoot() {
     if (connectionManager.url == null) {
       return [];
@@ -143,12 +176,26 @@ class MediaBrowser {
     if (!connectionManager.isConnected()) {
       return [files];
     }
+    final recent = _makeBrowsableItem(const _MediaID(_Kind.recentAlbums), mediaBrowserRecentAlbums,
+        style: contentStyleGrid);
+    final random = _makeBrowsableItem(const _MediaID(_Kind.randomAlbums), mediaBrowserRandomAlbums,
+        style: contentStyleGrid);
+    if ((connectionManager.apiVersion ?? 0) < 8) {
+      return [recent, random, files];
+    }
     return [
-      _makeBrowsableItem(const _MediaID(_Kind.recentAlbums), mediaBrowserRecentAlbums),
-      _makeBrowsableItem(const _MediaID(_Kind.randomAlbums), mediaBrowserRandomAlbums),
-      if ((connectionManager.apiVersion ?? 0) >= 8)
-        _makeBrowsableItem(const _MediaID(_Kind.playlists), mediaBrowserPlaylists),
-      files,
+      recent,
+      _makeBrowsableItem(const _MediaID(_Kind.artists), mediaBrowserArtists),
+      _makeBrowsableItem(const _MediaID(_Kind.playlists), mediaBrowserPlaylists),
+      _makeBrowsableItem(const _MediaID(_Kind.library), mediaBrowserLibrary),
+    ];
+  }
+
+  List<MediaItem> _listLibrary() {
+    return [
+      _makeBrowsableItem(const _MediaID(_Kind.randomAlbums), mediaBrowserRandomAlbums, style: contentStyleGrid),
+      _makeBrowsableItem(const _MediaID(_Kind.genres), mediaBrowserGenres),
+      _makeBrowsableItem(const _MediaID(_Kind.directory, ['']), mediaBrowserFiles),
     ];
   }
 
@@ -163,6 +210,23 @@ class MediaBrowser {
           listing.albums = await apiClient?.random(seed: _randomSeed, offset: 0) ?? [];
         case _Kind.playlists:
           listing.playlists = (await apiClient?.listPlaylists() ?? []).map((p) => p.name).toList();
+        case _Kind.library:
+          listing.categories = _listLibrary();
+        case _Kind.artists:
+          final artists = await apiClient?.getArtists() ?? [];
+          listing.artists = artists
+              .where((a) => a.numAlbumsAsPerformer + a.numAlbumsAsAdditionalPerformer > 0)
+              .toList()
+            ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        case _Kind.artist:
+          final artist = await apiClient?.getArtist(id.arguments.first);
+          listing.albums = _sortArtistAlbums(id.arguments.first, artist?.albums ?? []);
+        case _Kind.genres:
+          final genres = await apiClient?.getGenres() ?? [];
+          listing.genres = genres.map((g) => g.name).toList()
+            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+        case _Kind.genre:
+          listing.albums = await apiClient?.getGenreAlbums(id.arguments.first) ?? [];
         case _Kind.album:
           final album = await apiClient?.getAlbum(id.arguments.first, id.arguments.sublist(1));
           listing.songs = (album?.songs ?? []).map((s) => s.path).toList();
@@ -201,8 +265,46 @@ class MediaBrowser {
     return (await _list(id)).songs;
   }
 
-  MediaItem _makeBrowsableItem(_MediaID id, String title) {
-    return MediaItem(id: id.encode(), title: title, playable: false);
+  /// Albums the artist leads come first, then those they appear on. Newest first in both cases.
+  List<dto.AlbumHeader> _sortArtistAlbums(String artistName, List<dto.AlbumHeader> albums) {
+    int byYear(dto.AlbumHeader a, dto.AlbumHeader b) => (b.year ?? 0).compareTo(a.year ?? 0);
+    final main = albums.where((a) => a.mainArtists.contains(artistName)).toList()..sort(byYear);
+    final others = albums.where((a) => !a.mainArtists.contains(artistName)).toList()..sort(byYear);
+    return [...main, ...others];
+  }
+
+  Uri? _artwork(String? artwork) {
+    if (artwork == null || artwork.isEmpty) {
+      return null;
+    }
+    return resolveArtwork?.call(artwork);
+  }
+
+  /// [style] is how the children of this item are presented.
+  MediaItem _makeBrowsableItem(_MediaID id, String title, {int style = contentStyleList}) {
+    return MediaItem(
+      id: id.encode(),
+      title: title,
+      playable: false,
+      extras: {contentStyleBrowsableHint: style, contentStylePlayableHint: contentStyleList},
+    );
+  }
+
+  /// Artists are listed alphabetically, under the initial of their name.
+  List<MediaItem> _makeArtistItems(List<dto.ArtistHeader> artists) {
+    return artists.map((artist) {
+      final initial = artist.name.isEmpty ? '#' : artist.name.characters.first.toUpperCase();
+      return MediaItem(
+        id: _MediaID(_Kind.artist, [artist.name]).encode(),
+        title: artist.name,
+        artUri: _artwork(artist.artwork),
+        playable: false,
+        extras: {
+          contentStyleBrowsableHint: contentStyleGrid,
+          contentStyleGroupTitleHint: RegExp(r'[A-Z]').hasMatch(initial) ? initial : '#',
+        },
+      );
+    }).toList();
   }
 
   MediaItem _makeAlbumItem(dto.AlbumHeader album) {
@@ -210,7 +312,9 @@ class MediaBrowser {
       id: _MediaID.album(album).encode(),
       title: album.name,
       artist: album.formatArtists(),
+      artUri: _artwork(album.artwork),
       playable: false,
+      extras: {contentStylePlayableHint: contentStyleList},
     );
   }
 
@@ -218,6 +322,6 @@ class MediaBrowser {
     final String id = _MediaID.song(path, parent).encode();
     final String? host = connectionManager.url;
     final dto.Song? song = host == null ? null : collectionCache.getSong(host, path);
-    return song?.toMediaItem(id, null) ?? makeMediaItem(id, path);
+    return song?.toMediaItem(id, _artwork(song.artwork)) ?? makeMediaItem(id, path);
   }
 }

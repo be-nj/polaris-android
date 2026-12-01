@@ -65,6 +65,11 @@
                 <data android:scheme="polaris" android:host="sso" />
             </intent-filter>
         </activity>
+        <!-- Serves cached album and artist pictures to Android Auto (see ArtworkProvider.kt) -->
+        <provider
+            android:name=".ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true" />
         <!-- Makes the app available in Android Auto -->
         <meta-data
             android:name="com.google.android.gms.car.application"

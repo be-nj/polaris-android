@@ -283,4 +283,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(loginButton, findsOneWidget);
   });
+
+  testWidgets('Login form does not overflow while the keyboard is open', (WidgetTester tester) async {
+    await Harness.create();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 1100);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const PolarisApp());
+    await tester.enterText(urlInputField, client.goodHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(find.text(insecureConnectionWarning), findsOneWidget);
+    expect(loginButton, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
+

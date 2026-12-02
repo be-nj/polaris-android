@@ -9,3 +9,4 @@
 - 🔒 The session is stored in the secure storage of the device and left out of backups, and is no longer part of the addresses of songs and pictures.
 - 🔒 The login screen warns when the server is not using HTTPS.
 - 🐛 Fixed the login screen overflowing while the keyboard is open.
+- ⚡ Songs are streamed directly from the server: skipping to another part of a song is now almost instant, even for large `flac` files. Songs coming up next and pinned songs are still downloaded for offline playback.

@@ -11,6 +11,7 @@ import 'package:polaris/core/media_item.dart';
 
 abstract class AppClientInterface {
   APIClientInterface? get apiClient;
+  Future<List<dto.BrowserEntry>> browse(String path, {bool useCache = true});
   Future<dto.SongList> flatten(String path);
 }
 
@@ -39,6 +40,7 @@ class AppClient implements AppClientInterface {
     return null;
   }
 
+  @override
   Future<List<dto.BrowserEntry>> browse(String path, {bool useCache = true}) async {
     final String host = _getHost();
 
@@ -79,7 +81,13 @@ class AppClient implements AppClientInterface {
         return mediaCache.getImageLocation(host, path, size).uri;
       }
       if (connectionManager.isConnected()) {
-        return _apiClient.getImageURI(path, size);
+        // Download the image into the local cache and hand out a file URI. Remote URIs end up
+        // in the Android media session, which other apps can read, so they must never be used here.
+        await downloadManager.getImage(host, path, size);
+        if (await mediaCache.hasImage(host, path, size)) {
+          return mediaCache.getImageLocation(host, path, size).uri;
+        }
+        return null;
       }
       return (await mediaCache.getImageAnySize(host, path))?.uri;
     } catch (e) {

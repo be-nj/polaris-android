@@ -29,8 +29,21 @@ String playlistEndpoint(String name) => '/api/playlist/${Uri.encodeComponent(nam
 String randomEndpoint({required int seed, required int offset}) => '/api/albums/random?seed=$seed&offset=$offset';
 String recentEndpoint({required int offset}) => '/api/albums/recent?offset=$offset';
 String searchEndpoint(String query) => '/api/search/${Uri.encodeComponent(query)}';
-String thumbnailEndpoint(String path, dto.ThumbnailSize size) =>
-    '/api/thumbnail/${Uri.encodeComponent(path)}?size=${size.name}&pad=false';
+String artistThumbnailEndpoint(String name, dto.ThumbnailSize size) =>
+    '/api/artist/${Uri.encodeComponent(name)}/thumbnail?size=${size.name}&pad=false';
+
+// Images are downloaded and cached by their path in the collection. Pictures of artists
+// which the server looks up online have no such path, so they go by this prefix followed
+// by the name of the artist.
+const artistImagePathPrefix = 'artist-image:';
+String artistImagePath(String artistName) => '$artistImagePathPrefix$artistName';
+
+String thumbnailEndpoint(String path, dto.ThumbnailSize size) {
+  if (path.startsWith(artistImagePathPrefix)) {
+    return artistThumbnailEndpoint(path.substring(artistImagePathPrefix.length), size);
+  }
+  return '/api/thumbnail/${Uri.encodeComponent(path)}?size=${size.name}&pad=false';
+}
 
 class V8Client extends BaseHttpClient implements APIClientInterface {
   final authentication.Manager authenticationManager;
@@ -261,7 +274,7 @@ class V8Client extends BaseHttpClient implements APIClientInterface {
 
   Future<http.StreamedResponse> getImage(String path, ArtworkSize size) {
     final uri = getImageURI(path, size);
-    return makeRequest(Method.get, uri.toString());
+    return makeRequest(Method.get, uri.toString(), authenticationToken: authenticationManager.token);
   }
 
   Uri getImageURI(String path, ArtworkSize size) {
@@ -269,21 +282,14 @@ class V8Client extends BaseHttpClient implements APIClientInterface {
       ArtworkSize.tiny => dto.ThumbnailSize.tiny,
       ArtworkSize.small => dto.ThumbnailSize.small,
     };
-    String url = makeURL(thumbnailEndpoint(path, dtoSize));
-    String? token = authenticationManager.token;
-    if (token != null && token.isNotEmpty) {
-      url += '&auth_token=$token';
-    }
-    return Uri.parse(url);
+    // The auth token is sent in the Authorization header (see getImage), never in the URL,
+    // so that it does not leak into logs or into media session metadata.
+    return Uri.parse(makeURL(thumbnailEndpoint(path, dtoSize)));
   }
 
   Uri getAudioURI(String path) {
-    String url = makeURL(audioEndpoint + Uri.encodeComponent(path));
-    String? token = authenticationManager.token;
-    if (token != null && token.isNotEmpty) {
-      url += '?auth_token=$token';
-    }
-    return Uri.parse(url);
+    // The auth token is sent in the Authorization header (see getAuthHeaders), never in the URL.
+    return Uri.parse(makeURL(audioEndpoint + Uri.encodeComponent(path)));
   }
 
   String _getHost() {

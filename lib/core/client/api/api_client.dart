@@ -1,3 +1,4 @@
+import 'dart:io' show HttpHeaders;
 import 'package:http/http.dart' as http;
 import 'package:polaris/core/authentication.dart' as authentication;
 import 'package:polaris/core/cache/collection.dart';
@@ -39,6 +40,7 @@ abstract class APIClientInterface {
 
 class APIClient implements APIClientInterface {
   connection.Manager connectionManager;
+  final authentication.Manager authenticationManager;
   final V7Client v7;
   final V8Client v8;
 
@@ -46,7 +48,7 @@ class APIClient implements APIClientInterface {
     required http.Client httpClient,
     required CollectionCache collectionCache,
     required this.connectionManager,
-    required authentication.Manager authenticationManager,
+    required this.authenticationManager,
   })  : v7 = V7Client(
           httpClient: httpClient,
           connectionManager: connectionManager,
@@ -237,5 +239,14 @@ class APIClient implements APIClientInterface {
       7 => v7.getAudioURI(path),
       _ => throw APIError.notImplemented,
     };
+  }
+
+  /// Headers to attach to requests made outside of this client (e.g. audio streaming).
+  Map<String, String> getAuthHeaders() {
+    final String? token = authenticationManager.token;
+    if (token == null || token.isEmpty) {
+      return {};
+    }
+    return {HttpHeaders.authorizationHeader: 'Bearer $token'};
   }
 }

@@ -1,13 +1,18 @@
 import 'harness.dart';
 import 'mock/http_client.dart' as client;
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:polaris/core/connection.dart' as connection;
 import 'package:polaris/core/authentication.dart' as authentication;
 import 'package:polaris/core/client/api/v8_dto.dart' as dto;
-import 'package:polaris/main.dart';
+import 'package:polaris/main.dart' hide getIt;
 import 'package:polaris/ui/startup/page.dart';
 import 'package:polaris/ui/strings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final getIt = GetIt.instance;
 
 final startupPage = find.byType(StartupPage);
 
@@ -197,6 +202,110 @@ void main() {
     expect(startupPage, findsNothing);
   });
 
+  testWidgets('Uses HTTPS when the server redirects to it', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.insecureHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(urlInputField, findsNothing);
+
+    final connectionManager = getIt<connection.Manager>();
+    expect(connectionManager.url, equals(client.secureHostURI));
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString(connection.hostPreferenceKey), equals(client.secureHostURI));
+
+    // Signing in is a POST request, whose redirection the HTTP client would not follow
+    await tester.enterText(usernameInputField, 'good-username');
+    await tester.enterText(passwordInputField, 'good-password');
+    await tester.tap(loginButton);
+    await tester.pump();
+    expect(startupPage, findsNothing);
+  });
+
+  testWidgets('Uses HTTPS when the server redirects to it, without scheme in host URL', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.secureHost);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(getIt<connection.Manager>().url, equals(client.secureHostURI));
+  });
+
+  testWidgets('Prefers HTTPS when the host URL has no scheme', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.goodHost);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(urlInputField, findsNothing);
+    expect(getIt<connection.Manager>().url, equals('https://${client.goodHost}'));
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString(connection.hostPreferenceKey), equals('https://${client.goodHost}'));
+  });
+
+  testWidgets('Falls back to HTTP when the server does not speak HTTPS', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.httpOnlyHost);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(urlInputField, findsNothing);
+    expect(getIt<connection.Manager>().url, equals(client.httpOnlyHostURI));
+  });
+
+  testWidgets('Does not connect over HTTPS to servers explicitly reached over HTTP', (WidgetTester tester) async {
+    final harness = await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.goodHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(getIt<connection.Manager>().url, equals(client.goodHostURI));
+    expect(harness.mockHTTPClient.requestedURLs.where((url) => url.scheme == 'https'), isEmpty);
+  });
+
+  testWidgets('Does not change the URL of servers which do not redirect to HTTPS', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.goodHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(getIt<connection.Manager>().url, equals(client.goodHostURI));
+  });
+
+  testWidgets('Keeps the session when moving to HTTPS on startup', (WidgetTester tester) async {
+    await Harness.create(preferences: {
+      connection.hostPreferenceKey: client.insecureHostURI,
+      authentication.authHostPreferenceKey: client.insecureHostURI,
+      authentication.tokenPreferenceKey: 'auth-token',
+      authentication.usernamePreferenceKey: 'good-username'
+    });
+
+    await tester.pumpWidget(const PolarisApp());
+    await tester.pumpAndSettle();
+    expect(startupPage, findsNothing);
+
+    expect(getIt<connection.Manager>().url, equals(client.secureHostURI));
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString(connection.hostPreferenceKey), equals(client.secureHostURI));
+    expect(preferences.getString(authentication.authHostPreferenceKey), equals(client.secureHostURI));
+    // The legacy token was moved to secure storage
+    expect(preferences.getString(authentication.tokenPreferenceKey), isNull);
+    expect(await const FlutterSecureStorage().read(key: authentication.tokenPreferenceKey), equals('auth-token'));
+  });
+
   testWidgets('Re-logins on startup', (WidgetTester tester) async {
     await Harness.create(preferences: {
       connection.hostPreferenceKey: client.goodHostURI,
@@ -227,4 +336,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(startupPage, findsNothing);
   });
+
+  testWidgets('Host URL without scheme prefers HTTPS', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.goodHost);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(getIt<connection.Manager>().url, equals('https://${client.goodHost}'));
+    expect(find.text(insecureConnectionWarning), findsNothing);
+  });
+
+  testWidgets('Login screen warns about plain HTTP servers', (WidgetTester tester) async {
+    await Harness.create();
+
+    await tester.pumpWidget(const PolarisApp());
+
+    await tester.enterText(urlInputField, client.goodHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(find.text(insecureConnectionWarning), findsOneWidget);
+  });
+
+  testWidgets('Legacy auth token is moved out of shared preferences', (WidgetTester tester) async {
+    await Harness.reconnect();
+
+    await tester.pumpWidget(const PolarisApp());
+    await tester.pumpAndSettle();
+    expect(startupPage, findsNothing);
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getString(authentication.tokenPreferenceKey), isNull);
+    expect(await const FlutterSecureStorage().read(key: authentication.tokenPreferenceKey), equals('auth-token'));
+  });
+
+  testWidgets('Logout forgets the auth token', (WidgetTester tester) async {
+    await Harness.reconnect();
+
+    await tester.pumpWidget(const PolarisApp());
+    await tester.pumpAndSettle();
+    expect(startupPage, findsNothing);
+
+    await getIt<authentication.Manager>().logout();
+    getIt<connection.Manager>().disconnect();
+    await tester.pumpAndSettle();
+    expect(getIt<authentication.Manager>().token, isNull);
+    expect(await const FlutterSecureStorage().read(key: authentication.tokenPreferenceKey), isNull);
+
+    await tester.enterText(urlInputField, client.goodHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(loginButton, findsOneWidget);
+  });
+
+  testWidgets('Login form does not overflow while the keyboard is open', (WidgetTester tester) async {
+    await Harness.create();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.75;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 1100);
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const PolarisApp());
+    await tester.enterText(urlInputField, client.goodHostURI);
+    await tester.tap(connectButton);
+    await tester.pumpAndSettle();
+    expect(find.text(insecureConnectionWarning), findsOneWidget);
+    expect(loginButton, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
+

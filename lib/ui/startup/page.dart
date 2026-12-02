@@ -93,7 +93,8 @@ class StartupPage extends StatelessWidget {
             const Spacer(flex: 20),
             Expanded(
               flex: 100,
-              child: IntrinsicHeight(child: _buildContent()),
+              // Scrollable so the form never overflows when the keyboard takes up screen space.
+              child: SingleChildScrollView(child: IntrinsicHeight(child: _buildContent())),
             ),
             const Spacer(flex: 40),
           ],

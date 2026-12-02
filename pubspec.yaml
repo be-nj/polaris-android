@@ -39,16 +39,18 @@ dependencies:
       ref: nested
   flutter_staggered_grid_view: ^0.7.0
   flutter_svg: ^1.1.0
+  flutter_secure_storage: ^9.2.4
   get_it: ^7.2.0
   just_audio: ^0.9.43
-  http: ^0.13.1
+  http: ^1.2.2
   path: ^1.8.1
   path_provider: ^2.1.5
   provider: ^6.0.0
   rxdart: ^0.27.4
   shared_preferences: ^2.3.5
-  uuid: ^3.0.4
+  uuid: ^4.5.1
   flutter_displaymode: ^0.7.0
+  flutter_web_auth_2: ^5.1.0
 
 dev_dependencies:
   flutter_lints: ^2.0.1

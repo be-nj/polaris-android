@@ -22,6 +22,19 @@ Single sign-on and pictures of artists require the [be-nj/polaris](https://githu
 
 This fork is not published on Google Play or F-Droid, and uses the same application ID as the official app: uninstall the official app before installing it. Its builds are not signed with the certificate below.
 
+### Download
+
+Every change to `master` is published as a signed APK: [latest release](https://github.com/be-nj/polaris-android/releases/latest), direct link to the file: `https://github.com/be-nj/polaris-android/releases/latest/download/polaris.apk`. Releases install as updates of one another.
+
+SHA-256 hash of the signing certificate of this fork:
+```
+29:F6:CB:78:C5:F1:8A:A0:C7:59:2A:A4:30:A1:08:08:58:F8:56:80:1C:AE:15:41:53:A6:3A:40:91:10:03:F1
+```
+
+### Signing setup (maintainers)
+
+Releases are signed with a key stored in the repository secrets: `SIGNING_KEYSTORE_BASE64` (the keystore, encoded as base64), `SIGNING_KEYSTORE_PASSWORD`, `UPLOAD_KEY_ALIAS` and `UPLOAD_KEY_PASSWORD`. Without them, CI builds are signed with a debug key and no release is published. Keep a copy of the keystore and its password: without them, no update can be published to people who installed a release.
+
 ## Official app
 
 Available for download on [Google Play Store](https://play.google.com/store/apps/details?id=agersant.polaris), [F-Droid](https://f-droid.org/packages/agersant.polaris/), or [Github Releases](https://github.com/agersant/polaris-android/releases).

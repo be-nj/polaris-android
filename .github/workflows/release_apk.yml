@@ -1,0 +1,87 @@
+name: Release APK
+
+# Publishes a signed APK of every change to master as the latest GitHub release, so that
+# https://github.com/be-nj/polaris-android/releases/latest/download/polaris.apk always is the
+# current version. Requires the signing secrets (see README); without them nothing is published.
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check for signing key
+    runs-on: ubuntu-24.04
+    outputs:
+      has_key: ${{ steps.check.outputs.has_key }}
+    steps:
+      - id: check
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No signing key (SIGNING_KEYSTORE_BASE64 secret), so no release is published. See the README."
+          fi
+
+  release:
+    name: Publish signed APK
+    needs: check
+    if: needs.check.outputs.has_key == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read version
+        run: |
+          version=$(gawk -F'[ +]' '/^version:/ { print $2 }' pubspec.yaml)
+          base_code=$(gawk -F'[ +]' '/^version:/ { print $3 }' pubspec.yaml)
+          # Each release must have a higher version code than the previous one to install as an update
+          echo "VERSION_NAME=$version" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$((base_code + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v1
+        with:
+          flutter-version: "3.38.3"
+      - name: Retrieve encryption keys
+        id: decode_keystore
+        uses: timheuer/base64-to-file@v1.2
+        with:
+          fileName: "android-signing-keystore.jks"
+          encodedString: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+      - name: Build apk
+        run: flutter build apk --release --build-number="$BUILD_NUMBER"
+        env:
+          SIGNING_KEYSTORE_PATH: ${{ steps.decode_keystore.outputs.filePath }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+      - name: Check signature
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee certs.txt
+          if grep -q "CN=Android Debug" certs.txt; then
+            echo "::error::The APK is signed with the debug key, check the signing secrets"
+            exit 1
+          fi
+      - name: Rename apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk polaris.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ env.BUILD_NUMBER }}
+          name: Polaris ${{ env.VERSION_NAME }} (build ${{ env.BUILD_NUMBER }})
+          target_commitish: ${{ github.sha }}
+          body_path: ./fastlane/metadata/android/en-US/changelogs/CURRENT_VERSION.txt
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: polaris.apk

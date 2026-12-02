@@ -21,6 +21,15 @@ secretProperties.setProperty("SIGNING_KEYSTORE_PASSWORD", "${System.getenv("SIGN
 secretProperties.setProperty("SIGNING_KEY_ALIAS", "${System.getenv("SIGNING_KEY_ALIAS")}")
 secretProperties.setProperty("SIGNING_KEY_PASSWORD", "${System.getenv("SIGNING_KEY_PASSWORD")}")
 
+// Release builds are signed with the release key when one is provided (see the SIGNING_* environment
+// variables). Without it, for example in pull requests or forks without the signing secrets, they are
+// signed with the debug key instead: such builds cannot update an installed release.
+def signingKeystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+def hasReleaseKey = signingKeystorePath != null && !signingKeystorePath.isEmpty() && file(signingKeystorePath).exists()
+if (!hasReleaseKey) {
+    logger.warn("No release signing key provided (SIGNING_KEYSTORE_PATH): release builds are signed with the debug key.")
+}
+
 android {
     namespace = "agersant.polaris"
     compileSdk = flutter.compileSdkVersion
@@ -62,7 +71,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
             shrinkResources false
         }
     }

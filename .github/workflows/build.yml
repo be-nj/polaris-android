@@ -17,23 +17,31 @@ jobs:
           flutter-version: "3.38.3"
       - name: Run tests
         run: flutter test --coverage
+      # Only where a Codecov token is configured (not in forks or pull requests from forks)
       - name: Upload test coverage results to codecov
+        if: env.CODECOV_TOKEN != ''
         uses: codecov/codecov-action@v5
         with:
           fail_ci_if_error: true
-          token: ${{ secrets.CODECOV_TOKEN }}
+          token: ${{ env.CODECOV_TOKEN }}
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   apk:
     name: Build Android APK
     runs-on: ubuntu-24.04
+    env:
+      SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@master
+      # Without the signing secrets (forks, pull requests from forks), builds are signed with the debug key
       - name: Retrieve encryption keys
         id: decode_keystore
+        if: env.SIGNING_KEYSTORE_BASE64 != ''
         uses: timheuer/base64-to-file@v1.2
         with:
           fileName: "android-signing-keystore.jks"
-          encodedString: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          encodedString: ${{ env.SIGNING_KEYSTORE_BASE64 }}
       - uses: subosito/flutter-action@v1
         with:
           flutter-version: "3.38.3"
@@ -48,14 +56,18 @@ jobs:
   appbundle:
     name: Build Android App Bundle
     runs-on: ubuntu-24.04
+    env:
+      SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
     steps:
       - uses: actions/checkout@master
+      # Without the signing secrets (forks, pull requests from forks), builds are signed with the debug key
       - name: Retrieve encryption keys
         id: decode_keystore
+        if: env.SIGNING_KEYSTORE_BASE64 != ''
         uses: timheuer/base64-to-file@v1.2
         with:
           fileName: "android-signing-keystore.jks"
-          encodedString: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          encodedString: ${{ env.SIGNING_KEYSTORE_BASE64 }}
       - uses: subosito/flutter-action@v1
         with:
           flutter-version: "3.38.3"

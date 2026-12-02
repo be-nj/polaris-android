@@ -1,7 +1,11 @@
 - 🆕 All context menus now have a `Play Now` option to replace the entire queue with the selected songs.
 - 🆕 The `Playlist lookahead` setting can now be set as high as 20 or 50 songs.
-- 🆕 Added support for Android Auto. Albums, playlists and files can be browsed and played from the car display, and songs can be requested by voice.
+- 🆕 Added support for Android Auto. The collection can be browsed from the car display like in a streaming app (recently added albums, artists, playlists, genres and files, with album covers and pictures of artists), and songs can be requested by voice.
 - 🆕 Added support for single sign-on: when the Polaris server offers single sign-on providers, the login screen has a button to sign in with each of them.
 - 🆕 Tapping a song now plays it right away, followed by the rest of its album or folder. Press a song or folder for a long time to open its menu (`Play Next`, `Play Last`, …).
 - 🆕 Server addresses typed without `https://` are tried over HTTPS first.
 - 🆕 Artists are shown with their picture, when the Polaris server provides one. This includes pictures the server looks up online.
+- 🔒 Logging out now forgets the session, instead of signing back in automatically on the next connection.
+- 🔒 The session is stored in the secure storage of the device and left out of backups, and is no longer part of the addresses of songs and pictures.
+- 🔒 The login screen warns when the server is not using HTTPS.
+- 🐛 Fixed the login screen overflowing while the keyboard is open.

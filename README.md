@@ -1,11 +1,30 @@
-[![Actions Status](https://github.com/agersant/polaris-android/workflows/Build/badge.svg)](https://github.com/agersant/polaris-android/actions)
-[![codecov](https://codecov.io/gh/agersant/polaris-android/graph/badge.svg?token=mQT0pHTfha)](https://codecov.io/gh/agersant/polaris-android)
+[![Actions Status](https://github.com/be-nj/polaris-android/workflows/Build/badge.svg)](https://github.com/be-nj/polaris-android/actions)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE-MIT)
 
 
 # Polaris Android
 
-Android client for [Polaris](https://github.com/agersant/polaris). Available for download on [Google Play Store](https://play.google.com/store/apps/details?id=agersant.polaris), [F-Droid](https://f-droid.org/packages/agersant.polaris/), or [Github Releases](https://github.com/agersant/polaris-android/releases).
+Android client for [Polaris](https://github.com/agersant/polaris).
+
+## About this fork
+
+This is a fork of [agersant/polaris-android](https://github.com/agersant/polaris-android), made to go along with the [be-nj/polaris](https://github.com/be-nj/polaris) fork of the server. It adds:
+
+| Feature | Description |
+| --- | --- |
+| 🔑 **Single sign-on** | When the server offers [single sign-on](https://github.com/be-nj/polaris/blob/master/docs/SSO.md) providers (Authelia, authentik, Keycloak, …), the login screen has a button for each of them. Signing in happens in the browser of the device, where password managers and passkeys are available. |
+| 🚗 **Android Auto library** | Browse the collection from the car display like in a streaming app: recently added albums, artists from A to Z with their pictures, playlists, genres and folders. Albums are shown with their covers. Songs can also be requested by voice. |
+| 🧑‍🎤 **Pictures of artists** | Artists are shown with their picture, when the server provides one. |
+| 👆 **Tap to play** | Tapping a song plays it right away, followed by the rest of its album or folder. A long press opens its menu. |
+| 🔒 **Security** | Server addresses are tried over HTTPS first, with a warning on the login screen for servers without HTTPS. The session is kept in the secure storage of the device, left out of backups, never put in addresses (or shown to other apps through Android Auto and media controls), and forgotten when logging out. |
+
+Single sign-on and pictures of artists require the [be-nj/polaris](https://github.com/be-nj/polaris) server; everything else works with any Polaris server.
+
+This fork is not published on Google Play or F-Droid, and uses the same application ID as the official app: uninstall the official app before installing it. Its builds are not signed with the certificate below.
+
+## Official app
+
+Available for download on [Google Play Store](https://play.google.com/store/apps/details?id=agersant.polaris), [F-Droid](https://f-droid.org/packages/agersant.polaris/), or [Github Releases](https://github.com/agersant/polaris-android/releases).
 
 SHA-256 hash of signing Certificate: 
 ```

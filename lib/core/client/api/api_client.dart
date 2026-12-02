@@ -41,11 +41,12 @@ abstract class APIClientInterface {
 class APIClient implements APIClientInterface {
   connection.Manager connectionManager;
   final authentication.Manager authenticationManager;
+  final http.Client httpClient;
   final V7Client v7;
   final V8Client v8;
 
   APIClient({
-    required http.Client httpClient,
+    required this.httpClient,
     required CollectionCache collectionCache,
     required this.connectionManager,
     required this.authenticationManager,

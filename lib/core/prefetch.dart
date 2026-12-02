@@ -24,8 +24,8 @@ class Manager {
   final AudioPlayer audioPlayer;
   final settings.Manager settingsManager;
 
-  StreamAudioSource? _playlistSongBeingFetched;
-  StreamAudioSource? _pinSongBeingFetched;
+  String? _playlistSongBeingFetched;
+  String? _pinSongBeingFetched;
   late UniqueTimer _timer;
 
   final _songsBeingFetchedSubject = BehaviorSubject<Set<String>>.seeded({});
@@ -76,7 +76,7 @@ class Manager {
       return false;
     }
 
-    StreamAudioSource? songToFetch = await _pickPlaylistSongToFetch(host);
+    String? songToFetch = await _pickPlaylistSongToFetch(host);
     if (songToFetch == null) {
       return true;
     }
@@ -84,7 +84,7 @@ class Manager {
     _playlistSongBeingFetched = songToFetch;
     _updateSongsBeingFetched();
 
-    _prefetch(songToFetch).then((value) {
+    _prefetch(host, songToFetch).then((value) {
       _playlistSongBeingFetched = null;
       _timer.wake();
     });
@@ -92,7 +92,7 @@ class Manager {
     return false;
   }
 
-  Future<StreamAudioSource?> _pickPlaylistSongToFetch(String host) async {
+  Future<String?> _pickPlaylistSongToFetch(String host) async {
     final int maxSongsToPreload =
         Settings.getValue<int>(settings.keyNumSongsToPreload) ?? settings.defaultNumSongsToPreload;
     final SequenceState? sequenceState = audioPlayer.sequenceState;
@@ -111,16 +111,14 @@ class Manager {
     }
 
     int numSongsConsidered = 0;
-    while (numSongsConsidered < maxSongsToPreload) {
+    while (numSongsConsidered < maxSongsToPreload && numSongsConsidered < effectiveSequence.length) {
       numSongsConsidered++;
       int index = (currentEffectiveIndex + numSongsConsidered) % effectiveSequence.length;
 
-      final audioSource = effectiveSequence[index];
-      final MediaItem mediaItem = audioSource.tag;
+      final MediaItem mediaItem = effectiveSequence[index].tag;
       final String path = mediaItem.getSongPath();
-      final bool hasAudio = await mediaCache.hasAudio(host, path);
-      if (!hasAudio && audioSource is StreamAudioSource) {
-        return audioSource;
+      if (!await mediaCache.hasAudio(host, path)) {
+        return path;
       }
     }
 
@@ -137,7 +135,7 @@ class Manager {
       return false;
     }
 
-    StreamAudioSource? songToFetch;
+    String? songToFetch;
     try {
       songToFetch = await _pickPinSongToFetch(host);
     } catch (e) {
@@ -152,7 +150,7 @@ class Manager {
     _pinSongBeingFetched = songToFetch;
     _updateSongsBeingFetched();
 
-    _prefetch(songToFetch).then((value) {
+    _prefetch(host, songToFetch).then((value) {
       _pinSongBeingFetched = null;
       _timer.wake();
     });
@@ -160,34 +158,23 @@ class Manager {
     return false;
   }
 
-  Future<StreamAudioSource?> _pickPinSongToFetch(String host) async {
+  Future<String?> _pickPinSongToFetch(String host) async {
     final songs = pinManager.getSongsInHost(host);
     if (songs == null) {
       return null;
     }
     for (String path in songs) {
-      if (await mediaCache.hasAudio(host, path)) {
-        continue;
-      }
-      final mediaItem = makeMediaItem(uuid.v4(), path);
-      final audioSource = await downloadManager.getAudio(host, path, mediaItem);
-      if (audioSource is StreamAudioSource) {
-        return audioSource;
+      if (!await mediaCache.hasAudio(host, path)) {
+        return path;
       }
     }
     return null;
   }
 
-  // TODO This can deadlock. See https://github.com/ryanheise/just_audio/issues/594
-  Future<void> _prefetch(StreamAudioSource audioSource) async {
-    final MediaItem mediaItem = audioSource.tag;
-    final String path = mediaItem.getSongPath();
+  Future<void> _prefetch(String host, String path) async {
     try {
       developer.log("Beginning prefetch for song: $path");
-      final response = await audioSource.request();
-      await for (List<int> bytes in response.stream) {
-        bytes;
-      }
+      await downloadManager.downloadAudio(host, path);
       developer.log("Finished prefetching song: $path");
     } catch (e) {
       developer.log("Error ($e) while prefetching song: $path");
@@ -197,10 +184,10 @@ class Manager {
   void _updateSongsBeingFetched() {
     final songs = <String>{};
     if (_playlistSongBeingFetched != null) {
-      songs.add((_playlistSongBeingFetched!.tag as MediaItem).getSongPath());
+      songs.add(_playlistSongBeingFetched!);
     }
     if (_pinSongBeingFetched != null) {
-      songs.add((_pinSongBeingFetched!.tag as MediaItem).getSongPath());
+      songs.add(_pinSongBeingFetched!);
     }
     _songsBeingFetchedSubject.add(songs);
   }

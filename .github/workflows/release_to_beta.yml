@@ -39,10 +39,14 @@ jobs:
           flutter-version: "3.38.3"
       - name: Retrieve encryption keys
         id: decode_keystore
-        uses: timheuer/base64-to-file@v1.2
-        with:
-          fileName: "android-signing-keystore.jks"
-          encodedString: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        # Decoded here instead of by a third-party action, which would see the keystore.
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          path="$RUNNER_TEMP/android-signing-keystore.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$path"
+          echo "filePath=$path" >> "$GITHUB_OUTPUT"
       - name: Build apk
         run: flutter build apk
         env:

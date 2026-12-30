@@ -11,8 +11,8 @@ jobs:
     name: Run Tests
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@master
-      - uses: subosito/flutter-action@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@4389e6cbc6cb8a4b18c628ff96ff90be0e926aa8 # v1.5.3
         with:
           flutter-version: "3.38.3"
       - name: Run tests
@@ -20,7 +20,7 @@ jobs:
       # Only where a Codecov token is configured (not in forks or pull requests from forks)
       - name: Upload test coverage results to codecov
         if: env.CODECOV_TOKEN != ''
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5.5.5
         with:
           fail_ci_if_error: true
           token: ${{ env.CODECOV_TOKEN }}
@@ -33,7 +33,7 @@ jobs:
     env:
       SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Without the signing secrets (forks, pull requests from forks), builds are signed with the debug key
       - name: Retrieve encryption keys
         id: decode_keystore
@@ -46,7 +46,7 @@ jobs:
           path="$RUNNER_TEMP/android-signing-keystore.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$path"
           echo "filePath=$path" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v1
+      - uses: subosito/flutter-action@4389e6cbc6cb8a4b18c628ff96ff90be0e926aa8 # v1.5.3
         with:
           flutter-version: "3.38.3"
       - name: Build Flutter app
@@ -63,7 +63,7 @@ jobs:
     env:
       SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
     steps:
-      - uses: actions/checkout@master
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Without the signing secrets (forks, pull requests from forks), builds are signed with the debug key
       - name: Retrieve encryption keys
         id: decode_keystore
@@ -76,7 +76,7 @@ jobs:
           path="$RUNNER_TEMP/android-signing-keystore.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$path"
           echo "filePath=$path" >> "$GITHUB_OUTPUT"
-      - uses: subosito/flutter-action@v1
+      - uses: subosito/flutter-action@4389e6cbc6cb8a4b18c628ff96ff90be0e926aa8 # v1.5.3
         with:
           flutter-version: "3.38.3"
       - name: Build Flutter app

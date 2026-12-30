@@ -14,13 +14,13 @@ jobs:
     steps:
       # Merge
       - name: Merge to beta branch
-        uses: devmasx/merge-branch@v1.3.1
+        uses: devmasx/merge-branch@a1752b9ba42bb417ec19be7dc974e2faf77d3ef2 # v1.3.1
         with:
           type: now
           target_branch: beta
           github_token: ${{ secrets.GITHUB_TOKEN }}
       - name: Checkout source
-        uses: actions/checkout@master
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: beta
       
@@ -34,7 +34,7 @@ jobs:
         run: cp ./fastlane/metadata/android/en-US/changelogs/CURRENT_VERSION.txt "./fastlane/metadata/android/en-US/changelogs/${{ env.VERSION_CODE }}.txt"
 
       # Build
-      - uses: subosito/flutter-action@v1
+      - uses: subosito/flutter-action@4389e6cbc6cb8a4b18c628ff96ff90be0e926aa8 # v1.5.3
         with:
           flutter-version: "3.38.3"
       - name: Retrieve encryption keys
@@ -66,7 +66,7 @@ jobs:
       - name: Rename apk
         run: cp build/app/outputs/apk/release/app-release.apk polaris.apk
       - name: Make Github release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           body_path: ./fastlane/metadata/android/en-US/changelogs/CURRENT_VERSION.txt
           tag_name: ${{ github.event.inputs.versionName }}
@@ -74,7 +74,7 @@ jobs:
           fail_on_unmatched_files: true
           files: polaris.apk
       - name: Upload to Google Play
-        uses: maierj/fastlane-action@v1.4.0
+        uses: maierj/fastlane-action@0eb8533f3529b655a335d7aa695b4d027fe5cc17 # v1.4.0
         with:
           lane: "publish_to_beta"
           skip-tracking: "true"
@@ -84,7 +84,7 @@ jobs:
 
       # Bookkeeping
       - name: Commit and tag changes to beta branch
-        uses: EndBug/add-and-commit@v5
+        uses: EndBug/add-and-commit@d192ad0aba5a5d7fb0d46f90f3ab92bf2ad1c608 # v5.3.0
         with:
           branch: beta
           message: "Updated release notes, versionCode and versionName"

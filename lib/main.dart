@@ -19,6 +19,7 @@ import 'package:polaris/core/pin.dart' as pin;
 import 'package:polaris/core/playlist.dart';
 import 'package:polaris/core/prefetch.dart' as prefetch;
 import 'package:polaris/core/savestate.dart' as savestate;
+import 'package:polaris/core/scrobble.dart' as scrobble;
 import 'package:polaris/core/settings.dart' as settings;
 import 'package:polaris/core/songs.dart' as songs;
 import 'package:polaris/ui/collection/album_details.dart';
@@ -131,6 +132,13 @@ Future _registerSingletons() async {
     audioPlayer: audioPlayer,
     settingsManager: settingsManager,
   );
+  final scrobbleManager = scrobble.Manager(
+    connectionManager: connectionManager,
+    authenticationManager: authenticationManager,
+    collectionCache: collectionCache,
+    apiClient: apiClient,
+    audioPlayer: audioPlayer,
+  );
   final browserModel = BrowserModel(connectionManager: connectionManager);
 
   // TODO Needs some logic to recover from app restart while audio service is still running (?)
@@ -147,6 +155,7 @@ Future _registerSingletons() async {
   getIt.registerSingleton<pin.Manager>(pinManager);
   getIt.registerSingleton<prefetch.Manager>(prefetchManager);
   getIt.registerSingleton<cleanup.Manager>(cleanupManager);
+  getIt.registerSingleton<scrobble.Manager>(scrobbleManager);
   getIt.registerSingleton<BrowserModel>(browserModel);
   getIt.registerSingleton<PagesModel>(PagesModel());
   getIt.registerSingleton<settings.Manager>(settingsManager);
@@ -338,6 +347,7 @@ class _PolarisAppState extends State<PolarisApp> {
 
   @override
   void dispose() {
+    getIt<scrobble.Manager>().dispose();
     getIt<AudioPlayer>().dispose();
     getIt<prefetch.Manager>().dispose();
     getIt<cleanup.Manager>().dispose();

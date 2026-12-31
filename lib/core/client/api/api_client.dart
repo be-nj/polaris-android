@@ -218,6 +218,20 @@ class APIClient implements APIClientInterface {
     };
   }
 
+  Future<void> putNowPlaying(String path, Duration position) async {
+    return switch (connectionManager.apiVersion) {
+      8 => await v8.putNowPlaying(path, position),
+      _ => throw APIError.notImplemented,
+    };
+  }
+
+  Future<void> postListens(List<dto.Listen> listens) async {
+    return switch (connectionManager.apiVersion) {
+      8 => await v8.postListens(listens),
+      _ => throw APIError.notImplemented,
+    };
+  }
+
   Future<http.StreamedResponse> getImage(String path, ArtworkSize size) {
     return switch (connectionManager.apiVersion) {
       8 => v8.getImage(path, size),

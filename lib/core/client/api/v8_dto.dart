@@ -93,6 +93,36 @@ class SongList {
   }
 }
 
+class NowPlaying {
+  final String path;
+  final int position;
+
+  NowPlaying({required this.path, required this.position});
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'path': path,
+        'position': position,
+      };
+}
+
+class Listen {
+  final String path;
+
+  /// When the song started playing, in seconds since the Unix epoch
+  final int listenedAt;
+
+  Listen({required this.path, required this.listenedAt});
+
+  factory Listen.fromJson(Map<String, dynamic> json) {
+    return Listen(path: json['path'], listenedAt: json['listened_at']);
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'path': path,
+        'listened_at': listenedAt,
+      };
+}
+
 class SongBatchRequest {
   List<String> paths;
   SongBatchRequest({required this.paths});

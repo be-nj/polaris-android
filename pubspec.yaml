@@ -30,6 +30,7 @@ dependencies:
   audio_session: ^0.1.7
   async: ^2.8.2
   characters: ^1.2.0
+  clock: ^1.1.1
   crypto: ^3.0.1
   dartz: ^0.10.0-nullsafety.1
   # TODO Can use official release after merge of https://github.com/GAM3RG33K/flutter_settings_screens/pull/126
@@ -53,6 +54,7 @@ dependencies:
   flutter_web_auth_2: ^5.1.0
 
 dev_dependencies:
+  fake_async: ^1.3.1
   flutter_lints: ^2.0.1
   flutter_test:
     sdk: flutter

@@ -14,7 +14,9 @@ const audioEndpoint = '/api/audio/';
 const browseEndpoint = '/api/browse/';
 const flattenEndpoint = '/api/flatten/';
 const genresEndpoint = '/api/genres/';
+const listensEndpoint = '/api/listens';
 const loginEndpoint = '/api/auth/';
+const nowPlayingEndpoint = '/api/now_playing';
 const playlistsEndpoint = '/api/playlists/';
 const songsEndpoint = '/api/songs/';
 
@@ -270,6 +272,17 @@ class V8Client extends BaseHttpClient implements APIClientInterface {
     final payload = dto.SavePlaylistInput(tracks: tracks).toJson();
     await completeRequest(Method.put, url, authenticationToken: authenticationManager.token, body: payload);
     listPlaylists();
+  }
+
+  Future<void> putNowPlaying(String path, Duration position) async {
+    final url = makeURL(nowPlayingEndpoint);
+    final payload = dto.NowPlaying(path: path, position: position.inSeconds).toJson();
+    await completeRequest(Method.put, url, authenticationToken: authenticationManager.token, body: payload);
+  }
+
+  Future<void> postListens(List<dto.Listen> listens) async {
+    final url = makeURL(listensEndpoint);
+    await completeRequest(Method.post, url, authenticationToken: authenticationManager.token, body: listens);
   }
 
   Future<http.StreamedResponse> getImage(String path, ArtworkSize size) {

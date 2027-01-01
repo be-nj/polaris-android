@@ -232,6 +232,41 @@ class APIClient implements APIClientInterface {
     };
   }
 
+  Future<List<dto.CatalogAlbum>> searchCatalog(String query) async {
+    return switch (connectionManager.apiVersion) {
+      8 => await v8.searchCatalog(query),
+      _ => throw APIError.notImplemented,
+    };
+  }
+
+  Future<List<dto.CatalogSong>> getCatalogSongs(String albumId) async {
+    return switch (connectionManager.apiVersion) {
+      8 => await v8.getCatalogSongs(albumId),
+      _ => throw APIError.notImplemented,
+    };
+  }
+
+  Future<dto.AlbumRequests> getAlbumRequests() async {
+    return switch (connectionManager.apiVersion) {
+      8 => await v8.getAlbumRequests(),
+      _ => throw APIError.notImplemented,
+    };
+  }
+
+  Future<void> putAlbumRequest(String albumId) async {
+    return switch (connectionManager.apiVersion) {
+      8 => await v8.putAlbumRequest(albumId),
+      _ => throw APIError.notImplemented,
+    };
+  }
+
+  Future<void> deleteAlbumRequest(String albumId) async {
+    return switch (connectionManager.apiVersion) {
+      8 => await v8.deleteAlbumRequest(albumId),
+      _ => throw APIError.notImplemented,
+    };
+  }
+
   Future<http.StreamedResponse> getImage(String path, ArtworkSize size) {
     return switch (connectionManager.apiVersion) {
       8 => v8.getImage(path, size),

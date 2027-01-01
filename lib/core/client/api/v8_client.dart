@@ -9,6 +9,7 @@ import 'package:polaris/core/client/api/v8_dto.dart' as dto;
 import 'package:polaris/core/connection.dart' as connection;
 
 const apiVersionEndpoint = '/api/version/';
+const albumRequestsEndpoint = '/api/album_requests';
 const artistsEndpoint = '/api/artists/';
 const audioEndpoint = '/api/audio/';
 const browseEndpoint = '/api/browse/';
@@ -23,6 +24,9 @@ const songsEndpoint = '/api/songs/';
 String albumEndpoint(String name, List<String> mainArtists) =>
     '/api/album/${Uri.encodeComponent(name)}/by/${Uri.encodeComponent(mainArtists.join('\u000c'))}';
 String artistEndpoint(String name) => '/api/artist/${Uri.encodeComponent(name)}';
+String albumRequestEndpoint(String id) => '$albumRequestsEndpoint/${Uri.encodeComponent(id)}';
+String catalogAlbumEndpoint(String id) => '/api/catalog/album/${Uri.encodeComponent(id)}';
+String catalogSearchEndpoint(String query) => '/api/catalog/search?query=${Uri.encodeQueryComponent(query)}';
 String genreEndpoint(String name) => '/api/genre/${Uri.encodeComponent(name)}';
 String genreAlbumsEndpoint(String name) => '/api/genre/${Uri.encodeComponent(name)}/albums';
 String genreArtistsEndpoint(String name) => '/api/genre/${Uri.encodeComponent(name)}/artists';
@@ -40,9 +44,16 @@ String artistThumbnailEndpoint(String name, dto.ThumbnailSize size) =>
 const artistImagePathPrefix = 'artist-image:';
 String artistImagePath(String artistName) => '$artistImagePathPrefix$artistName';
 
+// Likewise for covers of albums which are not in the collection
+const catalogCoverPathPrefix = 'catalog-cover:';
+String catalogCoverPath(String albumId) => '$catalogCoverPathPrefix$albumId';
+
 String thumbnailEndpoint(String path, dto.ThumbnailSize size) {
   if (path.startsWith(artistImagePathPrefix)) {
     return artistThumbnailEndpoint(path.substring(artistImagePathPrefix.length), size);
+  }
+  if (path.startsWith(catalogCoverPathPrefix)) {
+    return '${catalogAlbumEndpoint(path.substring(catalogCoverPathPrefix.length))}/cover';
   }
   return '/api/thumbnail/${Uri.encodeComponent(path)}?size=${size.name}&pad=false';
 }
@@ -283,6 +294,47 @@ class V8Client extends BaseHttpClient implements APIClientInterface {
   Future<void> postListens(List<dto.Listen> listens) async {
     final url = makeURL(listensEndpoint);
     await completeRequest(Method.post, url, authenticationToken: authenticationManager.token, body: listens);
+  }
+
+  Future<List<dto.CatalogAlbum>> searchCatalog(String query) async {
+    final url = makeURL(catalogSearchEndpoint(query));
+    final responseBody = await completeRequest(Method.get, url, authenticationToken: authenticationManager.token);
+    try {
+      return (json.decode(utf8.decode(responseBody)) as List).map((dynamic a) => dto.CatalogAlbum.fromJson(a)).toList();
+    } catch (e) {
+      throw APIError.responseParseError;
+    }
+  }
+
+  Future<List<dto.CatalogSong>> getCatalogSongs(String albumId) async {
+    final url = makeURL(catalogAlbumEndpoint(albumId));
+    final responseBody = await completeRequest(Method.get, url, authenticationToken: authenticationManager.token);
+    try {
+      final songs = json.decode(utf8.decode(responseBody))['songs'] as List;
+      return songs.map((dynamic s) => dto.CatalogSong.fromJson(s)).toList();
+    } catch (e) {
+      throw APIError.responseParseError;
+    }
+  }
+
+  Future<dto.AlbumRequests> getAlbumRequests() async {
+    final url = makeURL(albumRequestsEndpoint);
+    final responseBody = await completeRequest(Method.get, url, authenticationToken: authenticationManager.token);
+    try {
+      return dto.AlbumRequests.fromJson(json.decode(utf8.decode(responseBody)));
+    } catch (e) {
+      throw APIError.responseParseError;
+    }
+  }
+
+  Future<void> putAlbumRequest(String albumId) async {
+    final url = makeURL(albumRequestEndpoint(albumId));
+    await completeRequest(Method.put, url, authenticationToken: authenticationManager.token);
+  }
+
+  Future<void> deleteAlbumRequest(String albumId) async {
+    final url = makeURL(albumRequestEndpoint(albumId));
+    await completeRequest(Method.delete, url, authenticationToken: authenticationManager.token);
   }
 
   Future<http.StreamedResponse> getImage(String path, ArtworkSize size) {

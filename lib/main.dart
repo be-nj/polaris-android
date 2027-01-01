@@ -5,6 +5,7 @@ import 'package:flutter_settings_screens/flutter_settings_screens.dart';
 import 'package:get_it/get_it.dart';
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
+import 'package:polaris/core/album_requests.dart' as album_requests;
 import 'package:polaris/core/audio_handler.dart';
 import 'package:polaris/core/authentication.dart' as authentication;
 import 'package:polaris/core/cache/collection.dart';
@@ -23,8 +24,10 @@ import 'package:polaris/core/scrobble.dart' as scrobble;
 import 'package:polaris/core/settings.dart' as settings;
 import 'package:polaris/core/songs.dart' as songs;
 import 'package:polaris/ui/collection/album_details.dart';
+import 'package:polaris/ui/collection/album_requests.dart';
 import 'package:polaris/ui/collection/artist.dart';
 import 'package:polaris/ui/collection/browser_model.dart';
+import 'package:polaris/ui/collection/catalog_album.dart';
 import 'package:polaris/ui/collection/genre.dart';
 import 'package:polaris/ui/collection/page.dart';
 import 'package:polaris/ui/offline_music/page.dart';
@@ -139,6 +142,11 @@ Future _registerSingletons() async {
     apiClient: apiClient,
     audioPlayer: audioPlayer,
   );
+  final albumRequestsManager = album_requests.Manager(
+    connectionManager: connectionManager,
+    authenticationManager: authenticationManager,
+    apiClient: apiClient,
+  );
   final browserModel = BrowserModel(connectionManager: connectionManager);
 
   // TODO Needs some logic to recover from app restart while audio service is still running (?)
@@ -156,6 +164,7 @@ Future _registerSingletons() async {
   getIt.registerSingleton<prefetch.Manager>(prefetchManager);
   getIt.registerSingleton<cleanup.Manager>(cleanupManager);
   getIt.registerSingleton<scrobble.Manager>(scrobbleManager);
+  getIt.registerSingleton<album_requests.Manager>(albumRequestsManager);
   getIt.registerSingleton<BrowserModel>(browserModel);
   getIt.registerSingleton<PagesModel>(PagesModel());
   getIt.registerSingleton<settings.Manager>(settingsManager);
@@ -213,6 +222,22 @@ class PolarisRouterDelegate extends RouterDelegate<PolarisPath>
           final showGenre = isStartupComplete && pagesModel.genre != null;
 
           final collectionPages = [
+            if (isStartupComplete && pagesModel.isAlbumRequestsOpen)
+              MaterialPage<dynamic>(
+                  child: const AlbumRequestsPage(),
+                  onPopInvoked: (didPop, dynamic result) {
+                    if (didPop) {
+                      pagesModel.handleAlbumRequestsClosed();
+                    }
+                  }),
+            if (isStartupComplete && pagesModel.catalogAlbum != null)
+              MaterialPage<dynamic>(
+                  child: CatalogAlbumPage(pagesModel.catalogAlbum!),
+                  onPopInvoked: (didPop, dynamic result) {
+                    if (didPop) {
+                      pagesModel.handleCatalogAlbumPageClosed();
+                    }
+                  }),
             if (showGenre)
               MaterialPage<dynamic>(
                   child: Genre(pagesModel.genre!),
@@ -347,6 +372,7 @@ class _PolarisAppState extends State<PolarisApp> {
 
   @override
   void dispose() {
+    getIt<album_requests.Manager>().dispose();
     getIt<scrobble.Manager>().dispose();
     getIt<AudioPlayer>().dispose();
     getIt<prefetch.Manager>().dispose();

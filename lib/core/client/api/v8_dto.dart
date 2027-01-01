@@ -93,6 +93,111 @@ class SongList {
   }
 }
 
+/// Album of the catalog of the server, which does not have to be in the collection
+class CatalogAlbum {
+  final String id;
+  final String title;
+  final String artist;
+  final int? year;
+
+  CatalogAlbum({required this.id, required this.title, required this.artist, this.year});
+
+  factory CatalogAlbum.fromJson(Map<String, dynamic> json) {
+    return CatalogAlbum(id: json['id'], title: json['title'], artist: json['artist'], year: json['year']);
+  }
+}
+
+class CatalogSong {
+  final int discNumber;
+  final int trackNumber;
+  final String title;
+
+  /// In seconds
+  final int? duration;
+
+  CatalogSong({required this.discNumber, required this.trackNumber, required this.title, this.duration});
+
+  factory CatalogSong.fromJson(Map<String, dynamic> json) {
+    return CatalogSong(
+      discNumber: json['disc_number'],
+      trackNumber: json['track_number'],
+      title: json['title'],
+      duration: json['duration'],
+    );
+  }
+}
+
+enum AlbumRequestStatus {
+  searching('searching'),
+  waiting('waiting'),
+  needsReview('needs_review'),
+  downloading('downloading'),
+  adding('adding'),
+  available('available', isUnfinished: false),
+  incomplete('incomplete', isUnfinished: false),
+  failed('failed', isUnfinished: false);
+
+  /// What the API calls it
+  final String value;
+  final bool isUnfinished;
+
+  const AlbumRequestStatus(this.value, {this.isUnfinished = true});
+}
+
+class AlbumRequest {
+  final CatalogAlbum album;
+  final AlbumRequestStatus status;
+
+  /// Percentage of the download which is complete
+  final int? progress;
+
+  /// Seconds until the download is expected to complete
+  final int? remaining;
+
+  /// What went wrong
+  final String? error;
+
+  /// Album of the collection this request led to
+  final AlbumHeader? collectionAlbum;
+
+  AlbumRequest({
+    required this.album,
+    required this.status,
+    this.progress,
+    this.remaining,
+    this.error,
+    this.collectionAlbum,
+  });
+
+  factory AlbumRequest.fromJson(Map<String, dynamic> json) {
+    final collectionAlbum = json['collection_album'];
+    return AlbumRequest(
+      album: CatalogAlbum.fromJson(json),
+      // Servers may come up with others
+      status: AlbumRequestStatus.values
+          .firstWhere((s) => s.value == json['status'], orElse: () => AlbumRequestStatus.waiting),
+      progress: json['progress'],
+      remaining: json['remaining'],
+      error: json['error'],
+      collectionAlbum: collectionAlbum == null ? null : AlbumHeader.fromJson(collectionAlbum),
+    );
+  }
+}
+
+class AlbumRequests {
+  final bool isEnabled;
+  final List<AlbumRequest> requests;
+
+  AlbumRequests({required this.isEnabled, required this.requests});
+
+  factory AlbumRequests.fromJson(Map<String, dynamic> json) {
+    return AlbumRequests(
+      isEnabled: json['is_enabled'],
+      requests: (json['requests'] as List<dynamic>).map((r) => AlbumRequest.fromJson(r)).toList(),
+    );
+  }
+}
+
 class NowPlaying {
   final String path;
   final int position;

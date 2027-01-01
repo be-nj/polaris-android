@@ -28,6 +28,12 @@ class PagesModel extends ChangeNotifier {
   dto.AlbumHeader? _album;
   dto.AlbumHeader? get album => _album;
 
+  dto.CatalogAlbum? _catalogAlbum;
+  dto.CatalogAlbum? get catalogAlbum => _catalogAlbum;
+
+  bool _isAlbumRequestsOpen = false;
+  bool get isAlbumRequestsOpen => _isAlbumRequestsOpen;
+
   void _enterZone(Zone zone) {
     _zones.remove(zone);
     _zones.add(zone);
@@ -36,6 +42,8 @@ class PagesModel extends ChangeNotifier {
   void closeAll() {
     _isOfflineMusicOpen = false;
     _isSettingsOpen = false;
+    _catalogAlbum = null;
+    _isAlbumRequestsOpen = false;
     _genre = null;
     _artist = null;
     _album = null;
@@ -93,6 +101,26 @@ class PagesModel extends ChangeNotifier {
 
   void handleAlbumPageClosed() {
     _album = null;
+  }
+
+  void openCatalogAlbumPage(dto.CatalogAlbum album) {
+    _enterZone(Zone.collection);
+    _catalogAlbum = album;
+    notifyListeners();
+  }
+
+  void handleCatalogAlbumPageClosed() {
+    _catalogAlbum = null;
+  }
+
+  void openAlbumRequests() {
+    _enterZone(Zone.collection);
+    _isAlbumRequestsOpen = true;
+    notifyListeners();
+  }
+
+  void handleAlbumRequestsClosed() {
+    _isAlbumRequestsOpen = false;
   }
 
   void openPlayer() {

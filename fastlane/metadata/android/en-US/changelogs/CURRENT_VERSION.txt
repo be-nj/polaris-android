@@ -6,6 +6,7 @@
 - 🆕 Server addresses typed without `https://` are tried over HTTPS first.
 - 🆕 Artists are shown with their picture, when the Polaris server provides one. This includes pictures the server looks up online.
 - 🆕 Songs you listen to are added to your listening history on the server set up in the Polaris web client, including songs played offline.
+- 🆕 The search also shows albums which are not in the collection, and can add them to it, when the Polaris server is set up for this.
 - 🔒 Logging out now forgets the session, instead of signing back in automatically on the next connection.
 - 🔒 The session is stored in the secure storage of the device and left out of backups, and is no longer part of the addresses of songs and pictures.
 - 🔒 The login screen warns when the server is not using HTTPS.

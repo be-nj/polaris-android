@@ -17,9 +17,10 @@ This is a fork of [agersant/polaris-android](https://github.com/agersant/polaris
 | 🧑‍🎤 **Pictures of artists** | Artists are shown with their picture, when the server provides one. |
 | 👆 **Tap to play** | Tapping a song plays it right away, followed by the rest of its album or folder. A long press opens its menu. |
 | 📈 **Scrobbling** | Songs you listen to are added to your listening history, when you have [set it up](https://github.com/be-nj/polaris/blob/master/docs/SCROBBLING.md) in the web client. This includes songs played offline, which are reported once the server can be reached. |
+| 📥 **Missing albums** | The search also shows albums which are not in the collection. They can be added to it with one tap, when the server is [set up for this](https://github.com/be-nj/polaris/blob/master/docs/ALBUM_REQUESTS.md). |
 | 🔒 **Security** | Server addresses are tried over HTTPS first, with a warning on the login screen for servers without HTTPS. The session is kept in the secure storage of the device, left out of backups, never put in addresses (or shown to other apps through Android Auto and media controls), and forgotten when logging out. |
 
-Single sign-on, pictures of artists and scrobbling require the [be-nj/polaris](https://github.com/be-nj/polaris) server; everything else works with any Polaris server.
+Single sign-on, pictures of artists, scrobbling and missing albums require the [be-nj/polaris](https://github.com/be-nj/polaris) server; everything else works with any Polaris server.
 
 This fork is not published on Google Play or F-Droid, and uses the same application ID as the official app: uninstall the official app before installing it. Its builds are not signed with the certificate below.
 

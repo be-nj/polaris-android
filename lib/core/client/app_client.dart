@@ -74,6 +74,10 @@ class AppClient implements AppClientInterface {
     return offlineClient.flatten(host, path);
   }
 
+  Future<List<dto.CatalogAlbum>> searchCatalog(String query) => _apiClient.searchCatalog(query);
+
+  Future<List<dto.CatalogSong>> getCatalogSongs(String albumId) => _apiClient.getCatalogSongs(albumId);
+
   Future<Uri?> getImageURI(String path, ArtworkSize size) async {
     try {
       final String host = _getHost();

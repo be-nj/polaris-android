@@ -23,6 +23,7 @@ const httpOnlyHost = 'http-only-polaris-server';
 const httpOnlyHostURI = 'http://$httpOnlyHost';
 
 const compatibleAPIVersion = '{"major": 8, "minor": 4}';
+const albumRequestsAPIVersion = '{"major": 8, "minor": 7}';
 const incompatibleAPIVersion = '{"major": 5, "minor": 0}';
 const authorization = '{"username": "test-user", "token": "0xDEADBEEF", "is_admin": false}';
 const ssoAuthorization = '{"username": "sso-user", "token": "0xC0FFEE", "is_admin": false}';
@@ -40,8 +41,19 @@ const aegeusDirectoryPath = '$heronDirectoryPath/$aegeusDirectoryName';
 // The server has a picture of this artist, and of nobody else
 const portrayedArtistName = 'Heron';
 // Smallest valid PNG image: a single transparent pixel
-final List<int> artistPicture = base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+final List<int> artistPicture =
+    base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+
+// Albums which are not in the collection, all of them by the same artist
+const catalogArtistName = 'Nova Tides';
+const firstCatalogAlbumId = '00000000-0000-0000-0000-000000000001';
+const firstCatalogAlbumTitle = 'Undertow';
+const secondCatalogAlbumTitle = 'Afterglow';
+const collectionAlbumName = 'Aegeus';
+final _catalogAlbums = [
+  {'id': firstCatalogAlbumId, 'title': firstCatalogAlbumTitle, 'artist': catalogArtistName, 'year': 2014},
+  {'id': '00000000-0000-0000-0000-000000000002', 'title': secondCatalogAlbumTitle, 'artist': catalogArtistName},
+];
 
 const labyrinthSongName = 'Labyrinth';
 const fallInwardsSongName = 'Falling Inwards';
@@ -55,6 +67,19 @@ class HttpClient extends mocktail.Mock implements http.Client {
   final List<SSOCodeExchange> ssoCodeExchanges = [];
   final List<Uri> requestedURLs = [];
   Duration? _delay;
+
+  bool _mockAlbumRequests = false;
+
+  /// Makes the server refuse to add, retry or remove album requests
+  bool failAlbumRequestChanges = false;
+
+  /// What the server knows about the albums the user asked for, by ID
+  final Map<String, Map<String, dynamic>> albumRequests = {};
+
+  /// Makes the server able to get albums which are not in the collection
+  void mockAlbumRequests() {
+    _mockAlbumRequests = true;
+  }
 
   void mockUnauthorized() {
     _mockUnauthorized = true;
@@ -107,7 +132,8 @@ class HttpClient extends mocktail.Mock implements http.Client {
       if (endpoint.startsWith(apiVersionEndpoint)) {
         final String host = request.url.host;
         if (host == goodHost || host == secureHost || host == httpOnlyHost) {
-          return http.StreamedResponse(Stream<List<int>>.value(compatibleAPIVersion.codeUnits), 200);
+          final version = _mockAlbumRequests ? albumRequestsAPIVersion : compatibleAPIVersion;
+          return http.StreamedResponse(Stream<List<int>>.value(version.codeUnits), 200);
         }
         if (host == incompatibleHost) {
           return http.StreamedResponse(Stream<List<int>>.value(incompatibleAPIVersion.codeUnits), 200);
@@ -143,6 +169,37 @@ class HttpClient extends mocktail.Mock implements http.Client {
         if (request.url.pathSegments[2] == portrayedArtistName) {
           return http.StreamedResponse(Stream<List<int>>.value(artistPicture), 200);
         }
+      } else if (endpoint.startsWith('/api/search/')) {
+        return _jsonResponse({
+          'paths': [for (int i = 1; i <= 5; i++) '$aegeusDirectoryPath/Track $i.mp3'],
+          'first_songs': <dynamic>[],
+        });
+      } else if (endpoint.startsWith('/api/album/')) {
+        return _jsonResponse({'name': collectionAlbumName, 'main_artists': <String>[], 'songs': <dynamic>[]});
+      } else if (_mockAlbumRequests && endpoint == '/api/catalog/search') {
+        return _jsonResponse(_catalogAlbums);
+      } else if (_mockAlbumRequests && endpoint == '/api/catalog/album/$firstCatalogAlbumId') {
+        return _jsonResponse({
+          ..._catalogAlbums[0],
+          'songs': [
+            {'disc_number': 1, 'track_number': 1, 'title': 'First Light', 'duration': 200},
+            {'disc_number': 1, 'track_number': 2, 'title': 'Long Way Home'},
+          ],
+        });
+      } else if (_mockAlbumRequests && endpoint == albumRequestsEndpoint) {
+        return _jsonResponse({'is_enabled': true, 'requests': albumRequests.values.toList()});
+      } else if (_mockAlbumRequests && endpoint.startsWith(albumRequestsEndpoint)) {
+        if (failAlbumRequestChanges) {
+          return http.StreamedResponse(Stream<List<int>>.value([]), 502);
+        }
+        final id = request.url.pathSegments.last;
+        if (request.method == 'DELETE') {
+          albumRequests.remove(id);
+        } else {
+          final album = _catalogAlbums.firstWhere((a) => a['id'] == id);
+          albumRequests[id] = {...album, 'requested_at': 0, 'status': 'searching'};
+        }
+        return http.StreamedResponse(Stream<List<int>>.value([]), 200);
       } else if (endpoint.startsWith(songsEndpoint)) {
         final songBatch = SongBatchRequest.fromJson(jsonDecode(request.body));
         final songs = SongBatch(songs: [], notFound: songBatch.paths);
@@ -152,6 +209,10 @@ class HttpClient extends mocktail.Mock implements http.Client {
       return http.StreamedResponse(Stream<List<int>>.value([]), 404);
     });
   }
+}
+
+http.StreamedResponse _jsonResponse(dynamic content) {
+  return http.StreamedResponse(Stream<List<int>>.value(utf8.encode(jsonEncode(content))), 200);
 }
 
 Map<String, List<BrowserEntry>> _browseData = {

@@ -46,7 +46,7 @@ class Manager {
     final job = _ImageJob(imageData);
     _imageJobs[(path, size)] = job;
     // Whoever asked for the image deals with a failed download, not this bookkeeping
-    job.imageData.whenComplete(() => _imageJobs.remove(job)).ignore();
+    job.imageData.whenComplete(() => _imageJobs.remove((path, size))).ignore();
 
     return job.imageData;
   }

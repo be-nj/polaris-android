@@ -5,6 +5,7 @@ import 'mock/media_cache.dart' as mock;
 import 'mock/pin.dart' as pin;
 import 'package:just_audio/just_audio.dart';
 import 'package:get_it/get_it.dart';
+import 'package:polaris/core/album_requests.dart' as album_requests;
 import 'package:polaris/core/cache/collection.dart';
 import 'package:polaris/core/cache/media.dart';
 import 'package:polaris/core/client/api/api_client.dart';
@@ -131,6 +132,11 @@ class Harness {
       apiClient: apiClient,
       audioPlayer: audioPlayer,
     );
+    final albumRequestsManager = album_requests.Manager(
+      connectionManager: connectionManager,
+      authenticationManager: authenticationManager,
+      apiClient: apiClient,
+    );
     final browserModel = BrowserModel(connectionManager: connectionManager);
 
     getIt.registerSingleton<AudioPlayer>(audioPlayer);
@@ -145,6 +151,7 @@ class Harness {
     getIt.registerSingleton<prefetch.Manager>(prefetchManager);
     getIt.registerSingleton<cleanup.Manager>(cleanupManager);
     getIt.registerSingleton<scrobble.Manager>(scrobbleManager);
+    getIt.registerSingleton<album_requests.Manager>(albumRequestsManager);
     getIt.registerSingleton<BrowserModel>(browserModel);
     getIt.registerSingleton<PagesModel>(PagesModel());
     getIt.registerSingleton<settings.Manager>(settingsManager);

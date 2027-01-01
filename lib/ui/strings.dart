@@ -1,3 +1,5 @@
+import 'package:polaris/core/client/api/v8_dto.dart' show AlbumRequest, AlbumRequestStatus;
+
 const appName = 'Polaris';
 
 // Errors
@@ -86,6 +88,61 @@ const unknownAlbum = 'Unknown Album';
 const unknownArtist = 'Unknown Artist';
 const unknownSong = 'Unknown Song';
 String numSearchResults(int? n) => '${n ?? "?"} ${(n ?? 2) > 1 ? "results" : "result"}';
+
+// Albums which are not in the collection
+const albumRequestError = 'This did not work. Try again later.';
+const albumRequestsTitle = 'Requests';
+const albumRequestsEmpty = 'Albums you get from the search show up here.';
+const albumRequestsUnfinished = 'On the way';
+const albumRequestsFailed = 'Did not work';
+const albumRequestsAdded = 'Added to your collection';
+const catalogTitle = 'Not in your collection';
+const catalogEmpty = 'No other albums found.';
+const catalogError = 'More albums cannot be looked up right now.';
+const getAlbumButtonLabel = 'GET';
+const getAlbumLongButtonLabel = 'GET ALBUM';
+const playAlbumButtonLabel = 'PLAY';
+const tryAgainButtonLabel = 'TRY AGAIN';
+const showFewerSongsButtonLabel = 'SHOW FEWER';
+String showAllSongsButtonLabel(int n) => 'SHOW ALL $n';
+String albumRequestsButtonLabel(int n) => n == 0 ? 'REQUESTS' : 'REQUESTS ($n)';
+String cancelAlbumRequest(String title) => 'Cancel $title';
+String playAlbum(String title) => 'Play $title';
+String removeAlbumRequest(String title) => 'Remove $title from this list';
+String tryAgainWithAlbum(String title) => 'Try again to get $title';
+String discLabel(int n) => 'Disc $n';
+String numSongs(int n) => '$n ${n == 1 ? 'song' : 'songs'}';
+
+String albumRequestStatusShort(AlbumRequest request) => switch (request.status) {
+      AlbumRequestStatus.searching => 'Searching',
+      AlbumRequestStatus.waiting => 'Waiting',
+      AlbumRequestStatus.needsReview => 'Needs review',
+      AlbumRequestStatus.downloading => '${request.progress ?? 0}%',
+      AlbumRequestStatus.adding => 'Adding',
+      AlbumRequestStatus.available => 'Added',
+      AlbumRequestStatus.incomplete => 'Incomplete',
+      AlbumRequestStatus.failed => 'Failed',
+    };
+
+String albumRequestStatusLong(AlbumRequest request) => switch (request.status) {
+      AlbumRequestStatus.waiting => 'Waiting for the download to start',
+      AlbumRequestStatus.needsReview => 'An administrator has to review the download',
+      AlbumRequestStatus.downloading => _downloadProgress(request),
+      AlbumRequestStatus.adding => 'Adding to your collection',
+      AlbumRequestStatus.incomplete => 'Some songs could not be found',
+      AlbumRequestStatus.failed => request.error ?? 'No download was found',
+      _ => albumRequestStatusShort(request),
+    };
+
+String _downloadProgress(AlbumRequest request) {
+  final progress = albumRequestStatusShort(request);
+  final remaining = request.remaining;
+  if (remaining == null) {
+    return progress;
+  }
+  final minutes = (remaining / 60).round().clamp(1, 9999);
+  return '$progress, about $minutes ${minutes == 1 ? 'minute' : 'minutes'} left';
+}
 
 // Context menu
 const contextMenuPlayNow = 'Play Now';

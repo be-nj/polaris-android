@@ -27,9 +27,11 @@ class ErrorMessage extends StatelessWidget {
               size: 24,
               color: Theme.of(context).textTheme.bodySmall?.color,
             ),
-            Padding(
-              padding: const EdgeInsets.only(left: 8.0),
-              child: Text(message),
+            Flexible(
+              child: Padding(
+                padding: const EdgeInsets.only(left: 8.0),
+                child: Text(message),
+              ),
             ),
           ],
         ),
